@@ -3,6 +3,60 @@
 Future work tracked here. Items are recorded as discovered; revisit and resolve
 or remove them once a decision lands.
 
+## 2026-11-14：升级到 DSH 0.2.2-rc.3（1.10.0）
+
+> 本节分两类：**实跑项**（安装/lockfile、兼容门实算、8 个 check、8 个 patch 解析）是本轮真实执行的结果；
+> **源码核对项**（skill 目录、Team 工具面、own-layer 结论更正等）来自 `deepseek-harness-dsh-v0.2.2-rc.3`
+> 源码快照的静态阅读，不是运行结果——快照也不是完整 git 历史。本轮宿主尚未切到 `0.2.2-rc.3`，
+> 运行期验证（冷启动、picker、工具表、Team 开关、skill 加载）待宿主升级后另案执行。
+
+- [x] **版本声明。** 23 个 `dependencies` + 2 个 dsh `peerDependencies` 从精确 `0.2.2-rc.1` 抬到精确
+  `0.2.2-rc.3`；`engines.dsh` 仍为 `^0.2.2-rc.1`（下限不变，admit rc.1–rc.3 全线；低于下限的 0.2.1-rc 宿主由兼容门整包跳过）；
+  vendor peer `@deepseek-ai/cordis ^4.0.5` / `cordis-plugin-loader ^1.0.6` 不变（两树 vendor 都是 4.1.0 / 1.1.0）。
+- [x] **安装与 lockfile。** 本地 `pnpm install --store-dir=.pnpm-cache/v11 --config.minimumReleaseAge=0` 退出码 0；
+  23 个 `dependencies` 与 2 个 dsh peer 全部解析到 `0.2.2-rc.3`，重生成的 lockfile 里 814 行提到 `0.2.2-rc.3`、
+  0 行提到 `0.2.2-rc.1`。`pnpm-lock.yaml` 与 `pnpm-workspace.yaml` 在 `.gitignore` 里、从未入库（仓库惯例：bundle
+  不提交 lockfile，`git ls-files` 两者均为空）。
+- [x] **skill 目录。** 官方 `@deepseek-ai/dsh-agent-preset` 的 `skills/` 只剩 `dsh-doc`，旧四个
+  （`cordis-plugin-development` / `editing-cordis-compositions` / `cordis-composition-reference` /
+  `agent-experience`）已合并删除。`presets/iflow-cre-agent.patch.yml` 的 prompt 从加载 `editing-cordis-compositions`
+  改为加载 `dsh-doc`，其上方注释同步；`customSkillDirs` 机制不变。
+- [x] **Team / 子代理工具面文案与夹具。** `spawn_teammate` 已删除，Team 成员改用 `subagent` / `subagent_fork`
+  创建（可带可选 `name`，回执 `started subagent <name>`）；Team 任务工具只剩 `team_task_create/get/list/update`，
+  由 rc.3 `dsh-base` 挂载 `agent-team` + `tool-agent-team`，且以插件 scope 条件注册（`when → agentTeams.isEnabled(agent)`）。
+  Team 模式是 Session 状态、默认关闭、由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关开启
+  （`remote.agentTeams.setEnabled`），`/team` 命令已删除。control 工具面：`send_message` /
+  `interrupt_agent` 的参数 `agent_id` → `agent`（名称或 Session id），`list_agents` 行格式改为
+  `<name> [status] — description`，`wait_agent` 只等收件箱（`noProgress` 删除），Team 任务结果用 `owner`（名称）
+  取代 `ownerId`。仓库内注释与 `check-delegator.mjs` 夹具按 rc.3 重校（九名 → 4 个 `team_task_*` + 4 个
+  subagent-control 名，`spawn_teammate` 从夹具删除，断言不变）。
+- [x] **own-layer 结论更正。** 旧文档说「挂 agent-team bundle 的 profile 仍会列出 nine Team tools、restriction
+  遮不住、只能靠 guard 拒绝」。rc.3 不再成立：4 个 `team_task_*` 是继承来的条件注册，`chat-agent` 的 preset 层
+  `restrict({ allow: [] })` 与 `chat-subagent` 的 depth-0 allow-list mask 都能把它们藏掉，两个顶层目录都不再列出
+  Team 工具。guard 保留为「第三方/宿主插件把工具注册进 agent own layer」的兜底（对未注册名字惰性），且仍是唯一
+  强制面。5 个编程 preset 没有 mask，Team 模式开启时会列出这 4 个 `team_task_*`（默认不开启就不出现）。
+- [x] **官方 interrupt 默认值决策。** 官方 `dsh-base` 与 Web `standard` / `cordis` / `ptc` 给 `tool-subagent-control`
+  行加了 `config: { interrupt: false }`；本仓复刻：5 个编程 preset 的 control 行补 `interrupt: false`，模型不再获得
+  `interrupt_agent`，中断服务 API 仍可用。`chat-subagent` / `chat-agent` 的 guard/mask 机制不变。另：Web 组合把
+  宿主平面的 `tool-subagent-control` 置 `disabled: true`（`web-app/cordis.patch.yml:589-590`），两个 chat preset
+  自不挂该行，所以它们在 Web 部署下没有 control 工具；只有 5 个编程 preset 自挂。
+- [x] **检查夹具重校。** `check-dsh-022-contract.mjs` 的版本断言改 rc.3（`engines.dsh` 仍钉 `^0.2.2-rc.1` 且不得是精确钉）；
+  `check-delegator.mjs` 的 Team 工具夹具按 rc.3 重校，未新增或放宽断言。
+- [x] **检查实跑。** 8 个 `check-*.mjs` 全部实跑全绿（独立重跑一致）。
+- [x] **兼容门实算。** 用真实 `evaluatePluginCompatibility`（宿主 rc.1 的 app-boot，其 `plugin-compatibility.ts`
+  与 rc.3 源码逐字节相同）、运行时 `0.2.2-rc.3`：本清单 PASS；3 个对照组全部被拒——① `engines.dsh` 精确钉
+  `0.2.2-rc.1` ② 无 engines + peer 精确 `0.2.2-rc.1` ③ `engines.dsh` 精确钉 `0.2.2-rc.3` 在 rc.2 运行时。
+  另：本 manifest 在 rc.1 运行时也 PASS（`^0.2.2-rc.1` 下限按设计 admit rc.1–rc.3）。
+- [x] **patch 解析。** 8 个 patch 文件用宿主自带 `yaml` 解析（`!!js` 作为自定义 tag）全部通过，0 error。
+- [ ] **运行期验证（待宿主升级到 0.2.2-rc.3）。** 冷启动后确认 7 个 preset 全部出现、无
+  `disabling profile plugin row …`；`chat-subagent` 顶层目录恰为 `subagent` + `list_subagent_models` 且不列 Team 工具；
+  5 个编程 preset 的工具表含 `subagent` / `subagent_fork` / `list_agents`，Team 模式关闭时不出现 `team_task_*`；
+  `iflow-cre-agent` 能加载 `dsh-doc` skill；`list_agents` 行格式为 `<name> [status] — description`。
+- [ ] **部署顺序（待宿主升级）。** 先在 dsh 会话外升级宿主（`npm install -g @deepseek-ai/dsh@0.2.2-rc.3`）并重启
+  profile。兼容门只跳过**低于** `^0.2.2-rc.1` 下限的宿主（所有 0.2.1-rc 线）；rc.1 / rc.2 能过门但不在本版验证范围，
+  不要把它们当作受支持的目标。升级本身有持久化代价：rc.3 写 v3 `subagent/catalog` 载荷，旧宿主拒绝打开这些 Session；
+  rc.3 还会按 `RETIRED_BUNDLES` 自动移除 `@deepseek-ai/dsh-experimental-agent-team-profile`——升级前备份或另开分支保留会话。
+
 ## 2026-11-05：升级到 DSH 0.2.2-rc.1（1.9.0）
 
 > 本节是静态核对结果。本机宿主（`dsh --version`）仍是 `0.2.1-rc.5`，运行期验证待宿主升级后另案执行；

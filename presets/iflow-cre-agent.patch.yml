@@ -63,7 +63,7 @@
 
                     Presets are declarative rows in a profile bundle patch: an agent preset is a `@deepseek-ai/dsh-agent-preset` row whose `config.plugins` lists the child rows this preset mounts. To author or change a preset, add such a declaration to a bundle patch (or override a shipped one's `config.plugins` by that row's id in the profile patch — an edit replaces the complete child list). NEVER edit the installed bundle under `node_modules`: it belongs to the deployment, an upgrade overwrites it, and corrupting this preset's declaration would disable this very mode.
 
-                    Load the `editing-cordis-compositions` skill before writing or changing a composition.
+                    Load the `dsh-doc` skill before writing or changing a composition.
 
                   
                 - name: agent-style # dsh 不支持 - **UserPromptSubmit Context:** Text inside a \`<qwen:user-prompt-submit-context>\` tag is model context added by a configured \`UserPromptSubmit\` hook, not user input.
@@ -425,6 +425,8 @@
             config:
               - id: tool-subagent-control
                 name: '@deepseek-ai/dsh-tool-subagent-control'
+                config:
+                  interrupt: false
 
               - id: tool-subagent
                 name: '@deepseek-ai/dsh-tool-subagent'
@@ -511,13 +513,14 @@
           # - id: tool-cordis
           #   name: '@deepseek-ai/dsh-tool-cordis'
 
-          # The composition-authoring skills ride along from the official
-          # `@deepseek-ai/dsh-agent-preset` package (cordis-plugin-development,
-          # editing-cordis-compositions, cordis-composition-reference), resolved
-          # from the declaring Loader's base URL like the shipped cordis preset
-          # does — the same mechanism, with the package name swapped.
-          # Both rows register into THIS preset's layer of the host skill registry, so
-          # they need no realm; the agent's merged catalog also carries whatever the
+          # The composition-authoring skill rides along from the official
+          # `@deepseek-ai/dsh-agent-preset` package, resolved from the declaring
+          # Loader's base URL like the shipped cordis preset does — the same
+          # mechanism, with the package name swapped. That package's `skills/`
+          # directory now ships `dsh-doc` only: the former composition skills
+          # have been merged into it.
+          # The row registers into THIS preset's layer of the host skill registry, so
+          # it needs no realm; the agent's merged catalog also carries whatever the
           # deployment registered globally (repository plugins).
           - id: skill-filesystem
             name: '@deepseek-ai/dsh-skill-filesystem'

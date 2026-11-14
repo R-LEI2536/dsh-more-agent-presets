@@ -45,8 +45,14 @@
  *    `list_agents` together from one row (`src/index.ts:18,28-30,75-76`;
  *    `package.json` proves only the export map), so a row naming the retired
  *    subpath fails module resolution.
+ * 8. 0.2.2-rc.3 retired `spawn_teammate` (Team members are created with the
+ *    `subagent` tools) and merged the four composition skills into `dsh-doc`;
+ *    live prompt text naming either sends the model to a surface this runtime
+ *    does not have. The five coding presets' `tool-subagent-control` rows must
+ *    also carry `interrupt: false`: the row's own default is `true`, while the
+ *    shipped base and Web presets turned the tool off in 0.2.2-rc.3.
  *
- * Comments are excluded from 3 through 7 on purpose — the upgrade notes name
+ * Comments are excluded from 3 through 8 on purpose — the upgrade notes name
  * the removed key, subpath and variable in prose — while block scalars
  * (`text: |`, `prefix: >`, `section: |`, …) count as live text, because they are
  * rendered into the prompt verbatim.
@@ -166,7 +172,7 @@ assert.equal(
   'engines.dsh must admit the 0.2.2-rc.* line, not pin one runtime',
 )
 assert.doesNotMatch(manifest.engines?.dsh ?? '', /^\d/, 'engines.dsh must not be an exact version')
-// The versions the bundle SHIPS stay EXACT `0.2.2-rc.1` — the runtime this
+// The versions the bundle SHIPS stay EXACT `0.2.2-rc.3` — the runtime this
 // release targets. A range here let pnpm resolve host copies into a profile
 // while another host ran, and the profile copy shadowed the host's (1.8.3);
 // exact versions keep one install on one runtime. Nothing in the manifest may
@@ -174,7 +180,7 @@ assert.doesNotMatch(manifest.engines?.dsh ?? '', /^\d/, 'engines.dsh must not be
 for (const field of ['dependencies', 'peerDependencies']) {
   for (const [name, range] of Object.entries(manifest[field] ?? {})) {
     if (!name.startsWith('@deepseek-ai/dsh-')) continue
-    assert.equal(range, '0.2.2-rc.1', `${name} (${field}) must pin 0.2.2-rc.1, got ${range}`)
+    assert.equal(range, '0.2.2-rc.3', `${name} (${field}) must pin 0.2.2-rc.3, got ${range}`)
   }
 }
 assert.ok(
@@ -221,6 +227,13 @@ for (const spec of patches) {
         `${label}: row \`${row.id}\` has maxDepth \`${maxDepth}\`; 0.2.1 allows a non-negative integer or 'provider-managed'`,
       )
     }
+    if (row.id === 'tool-subagent-control') {
+      assert.match(
+        row.lines.join('\n'),
+        /^\s+interrupt:\s*false\s*$/m,
+        `${label}: row \`${row.id}\` must set \`config.interrupt: false\`, the 0.2.2-rc.3 shipped default (the row's own default is true)`,
+      )
+    }
   }
 
   // 6 + 7: the retired opt-in key and the retired subpath export.
@@ -255,6 +268,17 @@ for (const spec of patches) {
   }
 
   assert.doesNotMatch(live, /dsh-invariants|\/invariant['"]/, `${label}: the invariant runtime is gone in 0.2.x`)
+  // 8: the retired Team tool and the four composition skills that became `dsh-doc`.
+  assert.doesNotMatch(
+    live,
+    /spawn_teammate/,
+    `${label}: live text names the retired \`spawn_teammate\` tool (0.2.2-rc.3 creates Team members with the \`subagent\` tools)`,
+  )
+  assert.doesNotMatch(
+    live,
+    /editing-cordis-compositions|cordis-composition-reference|cordis-plugin-development/,
+    `${label}: live text names a retired composition skill (0.2.2-rc.3 ships \`dsh-doc\` only)`,
+  )
   assert.ok(
     !/^\s*mode:\s*both\s*$/m.test(live),
     `${label}: \`mode: both\` is rejected (native | ptc only)`,

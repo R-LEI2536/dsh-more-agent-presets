@@ -26,9 +26,11 @@
  * - A guard is read from the CALLING agent's chain, so the standing install
  *   covers the root session and every child, and the delegation depth decides
  *   which names pass. depth 0 admits `subagent` and the lister; the child branch
- *   admits its declared read-only names and the lister. A deployment's Team
- *   bundle still LISTS its nine tools in the root catalog (own-layer
- *   registrations, which no restriction filters), but neither branch admits one.
+ *   admits its declared read-only names and the lister. The host's `dsh-base`
+ *   mounts the Team task tools (four `team_task_*`, only while a Session's Team
+ *   mode is on), and a deployment may mount `tool-subagent-control` for its
+ *   control names; in 0.2.2-rc.3 those rows are inherited, so the depth-0 mask
+ *   hides them, and neither branch admits one.
  *
  * The persona is also per agent: the root session gets this preset's whole
  * prompt, a child only gets its route logged. Persona and mask must both be
@@ -67,13 +69,18 @@ import {
 const SUBAGENT_TOOLS = ['read', 'glob', 'grep', 'read_image', 'list_directory', 'todo_write', 'job_list']
 
 /**
- * The nine Team tools a profile's agent-team bundle registers in a root agent's
- * OWN layer. They stay visible in that catalog — a restriction cannot filter the
- * own layer — and this preset refuses every one of them, so none is ever listed
- * as allowed.
+ * The eight names the host's Team and subagent-control rows can put in a root
+ * agent's catalog on 0.2.2-rc.3 and that this preset refuses: the four
+ * subagent-control names (`list_agents`, `send_message`, `wait_agent`,
+ * `interrupt_agent` — the ones it may ever register; `interrupt: false` drops
+ * `interrupt_agent`) and the four Team task tools. The Team rows are
+ * conditionally registered plugin-scope rows (enabled only while a Session's
+ * Team mode is on), so both sets are inherited and the depth-0 mask hides them;
+ * the guard refuses every one on either delegation branch, which is what this
+ * list pins.
  */
 const TEAM_TOOLS = [
-  'list_agents', 'send_message', 'wait_agent', 'spawn_teammate', 'interrupt_agent',
+  'list_agents', 'send_message', 'wait_agent', 'interrupt_agent',
   'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
 ]
 
@@ -299,7 +306,7 @@ assert.deepEqual(configWarnings.slice(-1), ['`delegationNote` is blank: the ship
   const child = fakeAgent({ id: 'child', runtimeDepth: 1 })
 
   // Root: the tool that starts work and the read-only lister. Nothing else —
-  // including every Team tool a deployment's bundle lists in this catalog.
+  // including every host Team and subagent-control name in this catalog.
   assert.deepEqual(DELEGATOR_TOOLS, [DELEGATOR_TOOL, ROUTE_LIST_TOOL])
   for (const name of DELEGATOR_TOOLS) assert.equal(guard({ name, agent: top }), undefined)
   assert.equal(guard({ name: RUN_CODE, agent: top }), undefined)
@@ -312,7 +319,7 @@ assert.deepEqual(configWarnings.slice(-1), ['`delegationNote` is blank: the ship
   }
 
   // Child: its declared read-only names plus the lister; no delegation and no
-  // Team tool of any kind.
+  // host Team or subagent-control name.
   for (const name of [...SUBAGENT_TOOLS, ROUTE_LIST_TOOL]) assert.equal(guard({ name, agent: child }), undefined)
   assert.equal(guard({ name: RUN_CODE, agent: child }), undefined)
   for (const name of ['write', 'edit', 'bash', DELEGATOR_TOOL, ...TEAM_TOOLS]) {
@@ -485,9 +492,9 @@ assert.deepEqual(configWarnings.slice(-1), ['`delegationNote` is blank: the ship
   assert.equal(guard({ name: 'read_image', agent: worker }), undefined)
   assert.equal(guard({ name: 'list_directory', agent: worker }), undefined)
   assert.equal(typeof guard({ name: 'bash', agent: worker }), 'string')
-  // A Team name is refused at depth 0 whether or not this deployment registers
-  // it: the guard judges by name, and a name no row registered is simply absent
-  // from the catalog. Nothing is probed either way.
+  // A host Team or subagent-control name is refused at depth 0 whether or not
+  // this deployment registers it: the guard judges by name, and a name no row
+  // registered is simply absent from the catalog. Nothing is probed either way.
   for (const name of TEAM_TOOLS) assert.match(guard({ name, agent: fakeAgent({ id: 'top-lite' }) }), /`subagent`/)
   assert.deepEqual(host.warnings, [])
 }

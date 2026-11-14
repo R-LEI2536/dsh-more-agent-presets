@@ -33,17 +33,19 @@
  * (`:219-225`); its doc comment states the rule plainly — "A restriction
  * filters what a scope inherits … and never what its OWN layer registers"
  * (`:191-196`). The exemption exists so a delegated child keeps the
- * structured-output tool it answers through. The shipped case is Team tools:
- * `tool-agent-team` registers them into `agent.ctx`
- * (`packages/experimental/tool-agent-team/src/index.ts:164-167`) — and not only
- * for an actual member, because `roster.tryMembership()` fabricates a lead
- * membership for ANY ordinary root agent
- * (`packages/experimental/agent-team/src/roster.ts:107,115`). So on a profile
- * that mounts `@deepseek-ai/dsh-experimental-agent-team-profile` every chat
- * session's agent is a one-man Team holding all nine Team tools. Measured live
- * in 1.6.1: a `chat-agent` session on the `web` profile reported
- * `toolsTokens 1209` with `agentTeam.members: []`, and its trajectory Tools tab
- * listed exactly those nine tools.
+ * structured-output tool it answers through. The shipped case used to be Team:
+ * in 0.2.2-rc.1 `tool-agent-team` registered its Team tools into `agent.ctx`
+ * for every ordinary root agent (`roster.tryMembership()` fabricated a lead
+ * membership), so plane 1 could not filter them and only this guard refused
+ * them. 0.2.2-rc.3 changed that: `tool-agent-team` keeps the four `team_task_*`
+ * tools and registers them as CONDITIONAL plugin-scope rows, only while the
+ * caller's root Session has Team mode on (off by default, enabled from the root
+ * session's model and reasoning-effort menu — `packages/team/tool-agent-team/src/index.ts:117,141`,
+ * `packages/team/agent-team/src/index.ts:71,94-97`), so they are INHERITED and
+ * plane 1 hides them too. The guard now stands as the backstop for a
+ * third-party or host plugin that registers a tool into an agent's own layer;
+ * against a name nothing registered it is inert, because the tool is simply
+ * absent from the catalog.
  *
  * The guard closes that plane at EXECUTION: a monotonic denial is evaluated for
  * the calling agent's whole scope chain after `tools/pre-execute`
@@ -53,12 +55,13 @@
  * instead of run.
  *
  * RESIDUAL, deliberate and documented in README / CONTEXT.md / CHANGELOG 1.6.1:
- * the guard hides nothing. An agent-own tool still appears in the request's tool
- * catalog and in the Tools tab, and its call returns this refusal rather than
- * the `unknown tool` an actually-filtered tool produces. Hiding the catalog too
- * needs an own-sealing restriction in DSH — `ToolRestriction` is `allow`/`deny`
- * over inherited global names only (`docs/subsystems/tools.md:163-178`) — which
- * this bundle cannot ship on its own.
+ * the guard hides nothing. A tool a third-party plugin registers into an
+ * agent's own layer still appears in the request's tool catalog and in the
+ * Tools tab, and its call returns this refusal rather than the `unknown tool`
+ * an actually-filtered tool produces. Hiding the catalog too needs an
+ * own-sealing restriction in DSH — `ToolRestriction` is `allow`/`deny` over
+ * inherited global names only (`docs/subsystems/tools.md:163-178`) — which this
+ * bundle cannot ship on its own.
  *
  * Plane 1 alone keeps the original invariant: a filtered-away tool is absent
  * from the prompt AND refuses execution, indistinguishably from a nonexistent

@@ -3,11 +3,14 @@
  *
  * The preset's invariant: a TOP-LEVEL session's CATALOG holds only the two
  * delegation names — `subagent`, the one tool that STARTS work, and the
- * read-only `list_subagent_models` the `modelDiscovery` option registers. On a
- * deployment that mounts the agent-team bundle it also lists that bundle's nine
- * Team tools (own-layer registrations no restriction can hide); the guard
- * refuses every one of them (point 6). The delegated subagent may call only the
- * read-only names its declaration lists.
+ * read-only `list_subagent_models` the `modelDiscovery` option registers. Since
+ * 0.2.2-rc.3 the Team task tools come from `dsh-base`'s `tool-agent-team` row
+ * (four `team_task_*`, registered only while a Session's Team mode is on, which
+ * is off by default), and the subagent-control names come from whatever
+ * `tool-subagent-control` row the deployment mounts (the Web bundle leaves it to
+ * presets). Those rows are inherited wherever they exist, so the depth-0 mask
+ * hides them and the guard refuses every call (point 6). The delegated subagent
+ * may call only the read-only names its declaration lists.
  * Enforcement is ONE standing guard (point 6). The catalog is narrowed by one
  * per-agent depth-0 allow-list mask (point 5), which is not enforcement and
  * never reaches a delegated child.
@@ -50,8 +53,10 @@
  * 0.2.2-rc.1: the delegation tools are no longer installed per Agent into the
  * own layer (that path is gone from `@deepseek-ai/dsh-tool-subagent`), they are
  * registered once on the preset's standing layer and are therefore INHERITED.
- * The own-layer exemption now covers only what an agent registers itself (the
- * Team tools), and the mask names the two delegation tools explicitly (point 5).
+ * The own-layer exemption covers only what an agent registers on its OWN scope;
+ * the host's Team and subagent-control rows are plugin-scope registrations, so
+ * 0.2.2-rc.3 leaves them inherited and the mask reaches them too (point 5), and
+ * the mask still names the two delegation tools explicitly.
  *
  * (3) `agent/created` is awaited by the creation transaction before the Agent is
  * announced (`packages/core/agent/src/index.ts:562-586`), so the persona
@@ -106,23 +111,24 @@
  * the root session and every delegated child of this preset, and the delegation
  * depth decides which names pass — root: `subagent` and the lister; child: its
  * declared read-only names and the lister. It also
- * closes the plane no restriction could reach: registrations in an agent's OWN
- * layer are exempt from restrictions, and on a profile that mounts
- * `@deepseek-ai/dsh-experimental-agent-team-profile` those are nine Team tools
- * for every root agent (`roster.tryMembership()` fabricates a lead membership;
- * see `presets/chat-agent/no-tools.mjs` for the measurement). Those names are
- * VISIBLE in a depth-0 catalog and none of them is CALLABLE: the guard refuses
- * all nine like everything else. They address Team members, and the child this
- * preset starts is not one (`agent-team/src/index.ts` `tryMembership()` answers
- * undefined for a non-Team subagent), so no Team call can reach it. Admitting
- * `list_agents` / `send_message` — 1.8.1 — was measured to be worse than
- * refusing them: a model that had just started a child read them as "poll the
- * thing I started", looped `wait_agent` (refused) and `list_agents` (itself),
- * messaged itself, and started the same task again while the first child was
- * still running (session `0c308ac9`, turn 8). Refusing them registers nothing:
- * the names exist only where the deployment's Team bundle registers them, on
- * the own layer the mask cannot filter, and a profile without that bundle simply
- * has no such tool, so a guard entry for an absent name is inert.
+ * closes the plane no preset-plane restriction could reach: registrations in an
+ * agent's OWN layer are exempt from restrictions, so a row a third-party or host
+ * plugin registers into `agent.ctx` stays visible in a depth-0 catalog, and none
+ * of it is CALLABLE — the guard refuses every such name. The shipped case for
+ * that plane changed with 0.2.2-rc.3: `dsh-base` now registers `team_task_*` as
+ * CONDITIONAL plugin-scope rows (only while the Session's Team mode is on, which
+ * is off by default — `packages/team/tool-agent-team/src/index.ts:117,141`), so
+ * they are inherited, the mask hides them, and only a build with an own-layer
+ * registrant still needs this branch. Team tools in any case address Team
+ * members, and the child this preset starts is not one (a Team is a Session
+ * mode, and `subagent`-created children are ordinary subagents), so no Team call
+ * can reach it. Admitting `list_agents` / `send_message` — 1.8.1 — was measured
+ * to be worse than refusing them: a model that had just started a child read them
+ * as "poll the thing I started", looped `wait_agent` (refused) and `list_agents`
+ * (itself), messaged itself, and started the same task again while the first
+ * child was still running (session `0c308ac9`, turn 8). Refusing them registers
+ * nothing: a name no row registered is simply absent from the catalog, so a
+ * guard entry for an absent name is inert.
  * A guard is monkey-proof: it runs after `tools/pre-execute`, so a name the
  * model produces anyway is refused. A call that carries no agent keeps the
  * registry's own behaviour and is left alone.
@@ -199,12 +205,18 @@ export const DELEGATOR_TOOL = 'subagent'
 export const ROUTE_LIST_TOOL = 'list_subagent_models'
 
 /**
- * The names a top-level session of this preset may call (point 6). A
- * deployment's Team bundle registers nine more in the root agent's own layer —
- * visible in the catalog, refused here. They address Team members, and the child
- * this preset starts is not one, so none of them can reach it; admitting
- * `list_agents` / `send_message` (1.8.1) only taught the model to poll a child
- * that reports by itself.
+ * The names a top-level session of this preset may call (point 6). The host
+ * also gives a root agent the Team task tools (four `team_task_*`, registered
+ * only while a Session's Team mode is on) and, wherever a deployment mounts
+ * `tool-subagent-control`, its control names: `send_message`, `list_agents`,
+ * `wait_agent` and — unless the row sets `interrupt: false`, as the shipped base
+ * and Web presets do — `interrupt_agent`. `send_message` and `interrupt_agent`
+ * address a subagent by `agent`, a name or a Session id, and `wait_agent` only
+ * waits on the caller's own inbox. Those rows are inherited wherever they exist,
+ * so the depth-0 mask hides them, and every call is refused here. They address
+ * Team members or controlled children, and the child this preset starts is not
+ * one, so none of them can reach it; admitting `list_agents` / `send_message`
+ * (1.8.1) only taught the model to poll a child that reports by itself.
  */
 export const DELEGATOR_TOOLS = [DELEGATOR_TOOL, ROUTE_LIST_TOOL]
 
@@ -244,7 +256,7 @@ export function namedRoute(args) {
  * subagent tool is its only capability that STARTS work, so the note has to say
  * all of this: nothing else tells the model that the child is blind to the
  * conversation, nothing else tells it that the child is read-only, nothing else
- * tells it that the Team tools a deployment may list are all refused, nothing
+ * tells it that the host's Team and control tools are all refused, nothing
  * else tells it that the child's report arrives by itself, and nothing else
  * states the delegation contract: the child collects evidence, the delegator
  * judges it and owns the answer. The capabilities it names are the SHIPPED
@@ -375,13 +387,13 @@ export function apply(ctx, config) {
   const info = (message) => ctx.logger.info(`chat-subagent/delegator: ${message}`)
 
   const { presetId, subagentTools, delegationNote } = normalizeConfig(config, warn)
-  // The child is a member of this preset's composition too, so it also sees the
-  // two own-layer names; the guard must agree with its catalog. `subagent` is
-  // refused — `maxDepth: 1` is the recursion budget — and the read-only route
-  // lister is allowed, because it changes nothing.
+  // The child composes this preset too, so whatever Team and control rows the
+  // deployment registers are in its catalog as well; the guard must agree with
+  // it. `subagent` is refused — `maxDepth: 1` is the recursion budget — and the
+  // read-only route lister is allowed, because it changes nothing.
   const subagentAllowed = new Set([...subagentTools, ROUTE_LIST_TOOL])
-  // No Team tool reaches either branch (point 6): the depth-0 catalog may list
-  // nine of them, and the guard refuses every one.
+  // Neither branch admits a Team or control name (point 6): the host rows are
+  // inherited, so the depth-0 mask hides them, and the guard refuses every call.
   const delegatorAllowed = new Set(DELEGATOR_TOOLS)
 
   /**

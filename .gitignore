@@ -3,7 +3,8 @@ node_modules/
 
 tutorial/
 
-# Package manager lock files (this project has no dependencies)
+# Package manager lock files (the bundle ships no lockfile; the manifest's
+# exact dependency pins are the contract — only these files are ignored)
 pnpm-lock.yaml
 pnpm-workspace.yaml
 package-lock.json

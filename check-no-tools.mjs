@@ -3,10 +3,11 @@
  *
  *   node check-no-tools.mjs
  *
- * Both planes must be masked: the inherited surface by a restriction, and the
- * agent's OWN registrations (the Team tools — see the module header) by a guard
- * that refuses execution. Losing either one silently restores the 1.6.1 leak.
- * Not in `files`, so it never ships.
+ * Both planes must be masked: the inherited surface by a restriction, and an
+ * agent's OWN registrations (a third-party or host plugin's row — the Team tools
+ * live on the inherited plane since 0.2.2-rc.3; see the module header) by a
+ * guard that refuses execution. Losing either one silently restores the 1.6.1
+ * leak. Not in `files`, so it never ships.
  */
 
 import assert from 'node:assert/strict'

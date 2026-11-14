@@ -5,11 +5,13 @@
 # both tool planes for these agents -- `ctx.tools.restrict({ allow: [] })` from
 # the preset's standing scope (the scope every selecting Agent is parented to)
 # masks the INHERITED surface, i.e. the deployment-global tool layer (`present`,
-# `plugin_manager`, a profile's extra host tool plugins), and
-# `ctx.tools.guard(...)` refuses execution of anything registered in the agent's
-# OWN scope, which no restriction can reach (Team tools on a profile that mounts
-# `@deepseek-ai/dsh-experimental-agent-team-profile` still get LISTED -- see
-# `no-tools.mjs` and CHANGELOG 1.6.1). Do not "complete" this list with tool rows.
+# `plugin_manager`, a profile's extra host tool plugins, and — inherited since
+# 0.2.2-rc.3 — the Team task tools and any subagent-control row a deployment
+# registers), and
+# `ctx.tools.guard(...)` refuses execution of anything registered in an agent's
+# OWN scope, which no restriction can reach -- the backstop for a third-party or
+# host plugin that registers there (see `no-tools.mjs`). Do not "complete" this
+# list with tool rows.
 #
 # The persona comes from `model-persona.mjs` (it replaces the
 # `@deepseek-ai/dsh-persona` row): the text is picked per session model -- the
