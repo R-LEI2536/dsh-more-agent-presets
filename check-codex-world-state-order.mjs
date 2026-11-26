@@ -57,7 +57,9 @@
  */
 
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { registerHooks } from 'node:module'
+import { mock } from 'node:test'
 import {
   insertWorldState, orderPrePromptRun, WORLD_STATE_ORDER,
 } from './presets/codex-coding-agent/world-state-order.mjs'
@@ -189,7 +191,8 @@ function compose({ plugins, claimed, sessionId, runtimeContext, outer = [] }) {
 function mount(plugin, listener) {
   const ctx = {
     on: (event, handler) => { if (event === 'agent/pre-step') listener(handler) },
-    get: () => undefined,
+    get: service => service === 'workingDirectory' ? { get: () => liveCwd } : undefined,
+    planMode: { get: () => planState },
     systemPrompt: { suppressRuntimeContext() {} },
     sandboxPolicy: { resolve: () => ({ mode: sandboxMode }) },
     approval: { overrideOf: () => undefined, config: { policy: 'ask' } },
@@ -199,6 +202,8 @@ function mount(plugin, listener) {
 
 // The stub sandbox mode is mutable so layer 3 can walk A→B→A.
 let sandboxMode = 'workspace-write'
+let planState = { active: false }
+let liveCwd
 
 const registered = []
 for (const plugin of [permissions, collab, environment]) {
@@ -334,5 +339,65 @@ assert.equal(
   stateA2.messages[0].content[0].text.includes('Read only'), false,
   'the re-sent A block carries A again, not B: nothing is replaced or corrected',
 )
+
+const patch = readFileSync(new URL('./presets/codex-coding-agent.patch.yml', import.meta.url), 'utf8')
+const planningGroup = patch.slice(patch.indexOf('          - id: planning\n'), patch.indexOf('          # ── compaction'))
+assert.match(planningGroup, /isolate:\n\s+planMode: true/)
+assert.match(planningGroup, /\n {14}- id: codex-collab-mode\n/)
+assert.equal(patch.match(/- id: codex-collab-mode\n/g)?.length, 1)
+assert.ok(collab.inject.includes('planMode'))
+
+const modeSession = 'check-mode-switch'
+const stepInMode = () => compose({
+  plugins: registered,
+  claimed: [message('user', 'continue')],
+  sessionId: modeSession,
+  runtimeContext: message('runtime-context'),
+})
+const collabText = result => result.messages.find(entry => entry.source.kind === collab.name)?.content[0].text
+planState = { active: false }
+const defaultStep = await stepInMode()
+assert.match(collabText(defaultStep), /You are now in Default mode/)
+assert.match(collabText(defaultStep), /only for optional questions/)
+assert.match(collabText(defaultStep), /returns no answers, continue with best judgment/)
+assert.match(collabText(defaultStep), /do not treat the skip as permission/)
+assert.match(collabText(defaultStep), /Never use the `ask_user_question` tool for permission requests/)
+assert.equal(collabText(await stepInMode()), undefined)
+planState = { active: false, pending: true }
+const planStep = await stepInMode()
+assert.match(collabText(planStep), /You are now in Plan mode/)
+assert.doesNotMatch(collabText(planStep), /You are now in Default mode/)
+planState = { active: true }
+assert.equal(collabText(await stepInMode()), undefined)
+planState = { active: true, pending: false }
+assert.match(collabText(await stepInMode()), /You are now in Default mode/)
+planState = { active: false }
+assert.equal(collabText(await stepInMode()), undefined)
+
+const originalTimezone = process.env.TZ
+try {
+  process.env.TZ = 'America/Los_Angeles'
+  mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-01-01T07:59:00Z') })
+  liveCwd = `/workspace/A&B<draft>\"quote\"'single'`
+  const envStep = () => compose({
+    plugins: registered,
+    claimed: [],
+    sessionId: 'check-environment-boundary',
+  })
+  const envText = result => result.messages.find(entry => entry.source.kind === environment.name)?.content[0].text
+  const beforeMidnight = envText(await envStep())
+  assert.match(beforeMidnight, /<cwd>\/workspace\/A&amp;B&lt;draft&gt;&quot;quote&quot;&apos;single&apos;<\/cwd>/)
+  assert.match(beforeMidnight, /<current_date>2025-12-31<\/current_date>/)
+  assert.match(beforeMidnight, /<timezone>America\/Los_Angeles<\/timezone>/)
+  assert.equal(envText(await envStep()), undefined)
+  mock.timers.tick(60_000)
+  assert.match(envText(await envStep()), /<current_date>2026-01-01<\/current_date>/)
+  assert.equal(envText(await envStep()), undefined)
+} finally {
+  mock.timers.reset()
+  if (originalTimezone === undefined) delete process.env.TZ
+  else process.env.TZ = originalTimezone
+  liveCwd = undefined
+}
 
 console.log('check-codex-world-state-order: ok')

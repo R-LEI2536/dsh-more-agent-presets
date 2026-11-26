@@ -49,6 +49,8 @@ limitations under the License.
 
 The prompt text is ported from three upstream files: `codex-rs/models-manager/prompt.md` (the `BASE_INSTRUCTIONS` constant), `codex-rs/collaboration-mode-templates/templates/plan.md`, and `codex-rs/collaboration-mode-templates/templates/default.md`.
 
+The Default-mode guidance was synchronized against OpenAI Codex `rust-v0.172.0` (commit `3d86e43b075adeba2193ec5c22ac92f55afd82e6`). It maps `request_user_input` to `ask_user_question`, follows DSH's session plan-mode state instead of developer-message transitions, and adds DSH's per-question skip semantics. Plan guidance remains in the DSH `plan:policy` section; collaboration messages announce the selected mode on entry and transitions. Environment context XML-escapes text and uses the host's local date together with its local timezone.
+
 The following modifications have been made to adapt the preset for DeepSeek Harness:
 - Tool names mapped to the DeepSeek Harness toolset (`apply_patch` → `edit`/`write`, `update_plan` → `todo_write`, `rg`/`rg --files` → `grep`/`glob`, the shell → the harness shell tool)
 - Codex-only environment sentences removed (the never/untrusted/on-request approval paragraph, and the `<collaboration_mode>` / `<proposed_plan>` delivery mechanics)

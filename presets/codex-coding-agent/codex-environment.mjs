@@ -54,13 +54,13 @@ export const inject = ['agents']
 // SessionId; immutable for the lifetime of the Session).
 const lastHashBySession = new Map()
 
-function stateHash(sessionCwd) {
-  const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
-  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-  const date = new Date().toISOString().split('T')[0]
-  return createHash('sha256')
-    .update(`${sessionCwd}|${shell}|${date}|${timezone}`)
-    .digest('hex')
+function escapeXml(value) {
+  return String(value)
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&apos;')
 }
 
 export function apply(ctx) {
@@ -76,23 +76,26 @@ export function apply(ctx) {
     const sessionCwd = workingDirectory?.get(agent.session)
       ?? agent.session.header.cwd
       ?? process.cwd()
-    const current = stateHash(sessionCwd)
+    const now = new Date()
+    const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0'))
+      .join('-')
+    const lines = [
+      '<environment_context>',
+      `  <cwd>${escapeXml(sessionCwd)}</cwd>`,
+      `  <shell>${shell}</shell>`,
+      `  <current_date>${date}</current_date>`,
+      `  <timezone>${escapeXml(timezone)}</timezone>`,
+      '</environment_context>',
+    ]
+    const text = lines.join('\n')
+    const current = createHash('sha256').update(text).digest('hex')
     if (lastHashBySession.get(sessionId) === current) {
       return { ...decision, messages: orderPrePromptRun(decision.messages) }
     }
     lastHashBySession.set(sessionId, current)
-
-    const shell = process.platform === 'win32' ? 'pwsh' : 'bash'
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    const lines = [
-      '<environment_context>',
-      `  <cwd>${sessionCwd}</cwd>`,
-      `  <shell>${shell}</shell>`,
-      `  <current_date>${new Date().toISOString().split('T')[0]}</current_date>`,
-      `  <timezone>${timezone}</timezone>`,
-      '</environment_context>',
-    ]
-    const text = lines.join('\n')
 
     const message = createUserMessage({
       content: [{ type: 'text', text }],

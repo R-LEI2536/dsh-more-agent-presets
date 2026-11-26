@@ -357,10 +357,9 @@
           #                              (developer-role upstream; user-role here — see header)
           #   * codex-collab-mode.mjs  → `<collaboration_mode>...</collaboration_mode>`
           #                              (developer-role upstream; user-role here — see header)
-          #                              Body is ported from `codex-rs/collaboration-mode-
-          #                              templates/templates/{default,plan}.md`. The plan
-          #                              body is in `ref/codex-plan-mode.md`; the default
-          #                              body is in `ref/codex-default-mode.md`.
+          #                              Mounted inside `planning` to read its isolated
+          #                              planMode service. Default uses `ref/codex-default-mode.md`;
+          #                              Plan emits a mode notice and uses the section below.
           #   * codex-environment.mjs → `<environment_context>...</environment_context>`
           #                              (user-role upstream and here)
           #
@@ -375,9 +374,6 @@
 
           - id: codex-permissions
             name: 'dsh-more-agent-presets/presets/codex-coding-agent/codex-permissions.mjs'
-
-          - id: codex-collab-mode
-            name: 'dsh-more-agent-presets/presets/codex-coding-agent/codex-collab-mode.mjs'
 
           - id: codex-environment
             name: 'dsh-more-agent-presets/presets/codex-coding-agent/codex-environment.mjs'
@@ -664,6 +660,9 @@
                     Only present at most one plan per turn, and only when you are presenting a complete spec.
 
                     If the user stays in Plan mode and asks for revisions after a plan was rejected, the next plan must be a complete replacement. If the user indicates that the prior plan is not acceptable but does not provide enough information to produce a complete replacement, address the concern and continue planning without presenting a plan. If the follow-up neither requires changes nor calls the plan into question (e.g. clarifying question), answer it first, then present the prior plan again unchanged.
+
+              - id: codex-collab-mode
+                name: 'dsh-more-agent-presets/presets/codex-coding-agent/codex-collab-mode.mjs'
 
           # ── compaction ──────────────────────────────────────────────────────────────
 
