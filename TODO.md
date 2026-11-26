@@ -3,6 +3,12 @@
 Future work tracked here. Items are recorded as discovered; revisit and resolve
 or remove them once a decision lands.
 
+## Unreleased
+
+IFlow Creation Mode (`iflow-cre-agent`) is no longer supported. The historical
+1.10.0 verification notes below retain their original counts and references; do
+not use them as the current bundle inventory.
+
 ## 2026-11-14：升级到 DSH 0.2.2-rc.3（1.10.0）
 
 > 本节分两类：**实跑项**（安装/lockfile、兼容门实算、8 个 check、8 个 patch 解析）是本轮真实执行的结果；
@@ -48,10 +54,10 @@ or remove them once a decision lands.
   `0.2.2-rc.1` ② 无 engines + peer 精确 `0.2.2-rc.1` ③ `engines.dsh` 精确钉 `0.2.2-rc.3` 在 rc.2 运行时。
   另：本 manifest 在 rc.1 运行时也 PASS（`^0.2.2-rc.1` 下限按设计 admit rc.1–rc.3）。
 - [x] **patch 解析。** 8 个 patch 文件用宿主自带 `yaml` 解析（`!!js` 作为自定义 tag）全部通过，0 error。
-- [ ] **运行期验证（待宿主升级到 0.2.2-rc.3）。** 冷启动后确认 7 个 preset 全部出现、无
+- [ ] **运行期验证（待宿主升级到 0.2.2-rc.3）。** 冷启动后确认 6 个 preset 全部出现、无
   `disabling profile plugin row …`；`chat-subagent` 顶层目录恰为 `subagent` + `list_subagent_models` 且不列 Team 工具；
-  5 个编程 preset 的工具表含 `subagent` / `subagent_fork` / `list_agents`，Team 模式关闭时不出现 `team_task_*`；
-  `iflow-cre-agent` 能加载 `dsh-doc` skill；`list_agents` 行格式为 `<name> [status] — description`。
+  4 个编程 preset 的工具表含 `subagent` / `subagent_fork` / `list_agents`，Team 模式关闭时不出现 `team_task_*`；
+  `list_agents` 行格式为 `<name> [status] — description`。
 - [ ] **部署顺序（待宿主升级）。** 先在 dsh 会话外升级宿主（`npm install -g @deepseek-ai/dsh@0.2.2-rc.3`）并重启
   profile。兼容门只跳过**低于** `^0.2.2-rc.1` 下限的宿主（所有 0.2.1-rc 线）；rc.1 / rc.2 能过门但不在本版验证范围，
   不要把它们当作受支持的目标。升级本身有持久化代价：rc.3 写 v3 `subagent/catalog` 载荷，旧宿主拒绝打开这些 Session；

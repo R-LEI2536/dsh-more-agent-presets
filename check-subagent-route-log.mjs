@@ -29,7 +29,6 @@ import {
 const MOUNTED_BY = [
   'qwencode-coding-agent',
   'iflow-coding-agent',
-  'iflow-cre-agent',
   'pair-coding-agent',
   'codex-coding-agent',
 ]

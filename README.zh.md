@@ -32,19 +32,6 @@
 
 具备动态环境感知、自动 Git 上下文注入和结构化任务工作流的交互式 CLI 编程助手。特性包括自动检测的平台信息、安全优先的权限处理，以及优化的 CLI 交互风格。
 
-### IFlow 创造模式 (`iflow-cre-agent`)
-
-用于创建自定义 Agent preset 的增强模式。具备标准模式的全部能力，并提供运行时检查、插件实验和 preset 创作指导。
-
-**功能特性：**
-- DSH 上下文信息（Web UI URL、源码路径）
-- Git 仓库感知
-- 自定义提示段落
-- `dsh-doc` 技能（Cordis 插件开发与组合编写，DSH 0.2.2-rc.3 起合并为一个技能）
-
-**当前限制：**
-⚠️ Cordis Tool (`@deepseek-ai/dsh-tool-cordis`) 因上游问题暂不可用。动态 Cordis 插件创建功能需等待上游修复后可用。
-
 ### 协作编程模式 (`pair-coding-agent`)
 
 与用户结对工作的编程助手：每一步先与用户对齐方向，对非平凡的改动先讨论再动手，等待用户确认，而不是独自把任务推到完成。
@@ -89,11 +76,11 @@
 
 放开名单不会自动改写那段派活说明：说明就是文件 `presets/chat-subagent/delegation-note.md`，挂载时逐字读入，描述的是随包发布的只读默认值——子 agent 能力变了就改这个文件，或在某个 profile 里用 `delegator` 行的 `delegationNote` 覆盖它。没有任何东西从说明里反推工具名单：它只用人话说了子 agent 能做什么、不能做什么。
 
-有一条边界是刻意保留的：Team 工具在这个 preset 里永远不可调用，而且在 DSH 0.2.2-rc.3 上按源码不再列出（rc.3 宿主实测待做，列在 `TODO.md`）。4 个 `team_task_*`（仅剩的 Team 任务工具——`spawn_teammate` 与 `/team` 命令均已删除）是 base 组合给出的**继承 + 条件注册**：`dsh-base` 挂 `agent-team` + `tool-agent-team`，只有在 Session 的 Team 模式开启时才注册（默认关闭；由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关开启），这种注册落在本 preset depth-0 mask 所过滤的继承面上，所以会被 mask 藏掉。Web 组合还把宿主平面的 `tool-subagent-control` 行置为 `disabled: true`，而本 preset 自不挂该行，所以 Web 部署下 `send_message` / `list_agents` / `wait_agent` / `interrupt_agent` 在这里根本没有注册——只有 5 个编程 preset 自挂这一行；若某个部署反过来启用 base 的那一行，它们就是继承来的，同样被这条 mask 藏掉。到 rc.1 为止的说法不同——Team 工具是 own layer 的注册，任何 restriction 都过滤不到，guard 是唯一防线；这条 own-layer 豁免现在只对「第三方/宿主插件把工具注册进 agent own layer」有效，仍由 standing guard 拒绝（未注册的名字惰性）。**无论哪种情况，这些 Team 名字在这里都不可调用。** 它们是 Team 语义，面向 Team 成员，而 `subagent` 派出的子 agent 不是 Team 成员：`list_agents` 只会列出本会话自己，`send_message` 发往这些名字一律被拒，子 agent 仍以完成通知交件。1.8.1 曾放行 `list_agents`/`send_message`，实测反而制造自旋：刚派完活儿的模型连续 8 次 `wait_agent`、反复列出自己、给自己发消息，并在第一个子 agent 还在跑时又派了两次同样的任务。本 preset 自己的 `read`/`write`/`todo_*`/`job_*` 等行则相反，已被 mask 从目录里藏掉，强行调用时由 guard 拒绝。另外 `job_list` 对子 agent 目前是空转（它起不了后台任务），保留在默认名单里是为了以后放开"可写"时不必再改第二处。
+有一条边界是刻意保留的：Team 工具在这个 preset 里永远不可调用，而且在 DSH 0.2.2-rc.3 上按源码不再列出（rc.3 宿主实测待做，列在 `TODO.md`）。4 个 `team_task_*`（仅剩的 Team 任务工具——`spawn_teammate` 与 `/team` 命令均已删除）是 base 组合给出的**继承 + 条件注册**：`dsh-base` 挂 `agent-team` + `tool-agent-team`，只有在 Session 的 Team 模式开启时才注册（默认关闭；由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关开启），这种注册落在本 preset depth-0 mask 所过滤的继承面上，所以会被 mask 藏掉。Web 组合还把宿主平面的 `tool-subagent-control` 行置为 `disabled: true`，而本 preset 自不挂该行，所以 Web 部署下 `send_message` / `list_agents` / `wait_agent` / `interrupt_agent` 在这里根本没有注册——只有 4 个编程 preset 自挂这一行；若某个部署反过来启用 base 的那一行，它们就是继承来的，同样被这条 mask 藏掉。到 rc.1 为止的说法不同——Team 工具是 own layer 的注册，任何 restriction 都过滤不到，guard 是唯一防线；这条 own-layer 豁免现在只对「第三方/宿主插件把工具注册进 agent own layer」有效，仍由 standing guard 拒绝（未注册的名字惰性）。**无论哪种情况，这些 Team 名字在这里都不可调用。** 它们是 Team 语义，面向 Team 成员，而 `subagent` 派出的子 agent 不是 Team 成员：`list_agents` 只会列出本会话自己，`send_message` 发往这些名字一律被拒，子 agent 仍以完成通知交件。1.8.1 曾放行 `list_agents`/`send_message`，实测反而制造自旋：刚派完活儿的模型连续 8 次 `wait_agent`、反复列出自己、给自己发消息，并在第一个子 agent 还在跑时又派了两次同样的任务。本 preset 自己的 `read`/`write`/`todo_*`/`job_*` 等行则相反，已被 mask 从目录里藏掉，强行调用时由 guard 拒绝。另外 `job_list` 对子 agent 目前是空转（它起不了后台任务），保留在默认名单里是为了以后放开"可写"时不必再改第二处。
 
-### 子 agent 模型选择（`qwencode` / `iflow` / `iflow-cre` / `pair` / `codex`）
+### 子 agent 模型选择（`qwencode` / `iflow` / `pair` / `codex`）
 
-这 5 个编程 preset 与 `chat-subagent` 的委派行都开了 Host 的子模型选择开关（`modelSelection: true` + `modelDiscovery: true`），与 0.2.2-rc.1 起随产品发布的 `standard`/`ptc`/`cordis` preset 是同一组开关——它们取代了 0.2.1 时代的 `modelSelectionSettings` 单键。顶层 Agent 因此多两样东西：
+这 4 个编程 preset 与 `chat-subagent` 的委派行都开了 Host 的子模型选择开关（`modelSelection: true` + `modelDiscovery: true`），与 0.2.2-rc.1 起随产品发布的 `standard`/`ptc`/`cordis` preset 是同一组开关——它们取代了 0.2.1 时代的 `modelSelectionSettings` 单键。顶层 Agent 因此多两样东西：
 
 - **`list_subagent_models`**：查这个会话能用的路由。不带参数列授权范围内的提供方，带 `provider` 列该提供方的模型，再带 `model` 看它的推理强度。
 - **`subagent`** 多了三个可选参数：`provider`、`model`、`reasoning_effort`。三个都省略时，子 agent 仍然继承父会话模型——这是官方默认，也正是没开这个开关前的行为。
@@ -104,9 +91,9 @@
 
 `chat-subagent` 也开了这个开关，所以聊天会话同样能给子 agent 指定模型。它的顶层目录里恰好只有两个派活名字——base 挂的 Team 组合可能带来的 4 个 `team_task_*` 是继承的条件注册，会被 depth-0 allow-list 藏掉（按 rc.3 源码；rc.3 宿主实测待做）——只有一个能**启动工作**，所以它的不变量读作「只有一个能启动工作的工具」。DSH 0.2.2-rc.1 起派活工具留在 preset 的 standing 平面（开关不再按 Agent 安装），每个 Agent 都是继承它；因此 depth-0 mask 必须先 allow-list 这两个名字（见上一节），旧的「自身层豁免」不再成立。`chat-agent` 没有任何工具行，不涉及。
 
-`chat-subagent` 有一处不同：当授权名单非空时，它的 standing guard 会拒绝 depth-0 上不带 `provider` 和 `model` 的 `subagent` 调用，所以没调过 `list_subagent_models` 的会话不能静默用继承来的路由派活。名单为空、开关关闭、或这份策略读不到时，「省略即继承」仍然成立。5 个编程 preset 保持官方的省略即继承：它们的派活说明只是要求点名，不点名不会被拒。
+`chat-subagent` 有一处不同：当授权名单非空时，它的 standing guard 会拒绝 depth-0 上不带 `provider` 和 `model` 的 `subagent` 调用，所以没调过 `list_subagent_models` 的会话不能静默用继承来的路由派活。名单为空、开关关闭、或这份策略读不到时，「省略即继承」仍然成立。4 个编程 preset 保持官方的省略即继承：它们的派活说明只是要求点名，不点名不会被拒。
 
-**子 agent 究竟跑在哪个模型上，看终端那一行。** 每次派活都打一行：这 5 个 preset 由 `presets/shared/subagent-route-log.mjs` 打，`chat-subagent` 由它自己的 `delegator` 打：
+**子 agent 究竟跑在哪个模型上，看终端那一行。** 每次派活都打一行：这 4 个 preset 由 `presets/shared/subagent-route-log.mjs` 打，`chat-subagent` 由它自己的 `delegator` 打：
 
 ```
 [I] pair-coding-agent/subagent-route-log: subagent 3f1c… route opencode-chat/deepseek-v4.1-flash
@@ -139,7 +126,7 @@
 
 ## 环境要求
 
-- DeepSeek Harness **`0.2.2-rc.1` 或更晚的 `0.2.2` 预发布运行时**——`engines.dsh` 下限保持 `^0.2.2-rc.1`，rc.1 / rc.2 / rc.3 都能通过。本版本是声明式 preset bundle（0.1.7 之前的 `.agent-presets` 目录安装器已不存在）；它的 23 个依赖与 2 个 dsh peer 解析到 **`0.2.2-rc.3`**，真实兼容门在运行时 `0.2.2-rc.3` 下通过，8 个检查全绿。rc.3 宿主上的冷启动——7 个 preset 是否都出现在选择器里、各自工具表——仍待实测（`TODO.md`）。更旧的宿主——包括所有 0.2.1-rc 宿主——会被兼容门整包跳过，请先把宿主升级到 `0.2.2-rc.3`。rc.1 / rc.2 宿主也能通过兼容门，但本版本只针对 **`0.2.2-rc.3`** 验证：旧宿主上 profile 会把这些精确 rc.3 依赖副本与旧宿主 core 混装，而本轮没有任何实跑覆盖这种组合——请以 rc.3 为目标。
+- DeepSeek Harness **`0.2.2-rc.1` 或更晚的 `0.2.2` 预发布运行时**——`engines.dsh` 下限保持 `^0.2.2-rc.1`，rc.1 / rc.2 / rc.3 都能通过。本版本是声明式 preset bundle（0.1.7 之前的 `.agent-presets` 目录安装器已不存在）；它的 23 个依赖与 2 个 dsh peer 解析到 **`0.2.2-rc.3`**，真实兼容门在运行时 `0.2.2-rc.3` 下通过，7 个检查全绿。rc.3 宿主上的冷启动——6 个 preset 是否都出现在选择器里、各自工具表——仍待实测（`TODO.md`）。更旧的宿主——包括所有 0.2.1-rc 宿主——会被兼容门整包跳过，请先把宿主升级到 `0.2.2-rc.3`。rc.1 / rc.2 宿主也能通过兼容门，但本版本只针对 **`0.2.2-rc.3`** 验证：旧宿主上 profile 会把这些精确 rc.3 依赖副本与旧宿主 core 混装，而本轮没有任何实跑覆盖这种组合——请以 rc.3 为目标。
 - 子 agent 模型选择这一项在 Host 挂 `@deepseek-ai/dsh-tool-subagent/model-selection-settings` 行时读取授权名单（随产品发布的 `dsh-base` + `dsh-web-app` 默认挂这一行）；缺它时显式选择被限制在父会话路由，而不是挂载失败。
 
 ## 安装
@@ -150,18 +137,18 @@ dsh plugin --profile web add github:R-LEI2536/dsh-more-agent-presets
 
 重启 Web profile，然后在创建会话时选择 preset。
 
-本插件是一个**声明式 preset bundle**：安装后通过 `dsh.bundle.patch` 向 profile 注入 7 行 `@deepseek-ai/dsh-agent-preset` 声明（每个 preset 一个声明，位于 `presets/<id>.patch.yml`）。声明行由 `@deepseek-ai/dsh-agent-preset-registry` 注册，自动出现在 preset 选择器里。插件不向用户目录写入任何内容——不做任何文件拷贝。
+本插件是一个**声明式 preset bundle**：安装后通过 `dsh.bundle.patch` 向 profile 注入 6 行 `@deepseek-ai/dsh-agent-preset` 声明（每个 preset 一个声明，位于 `presets/<id>.patch.yml`）。声明行由 `@deepseek-ai/dsh-agent-preset-registry` 注册，自动出现在 preset 选择器里。插件不向用户目录写入任何内容——不做任何文件拷贝。
 
 ## 行为说明
 
 **声明式 preset（DSH 0.1.7+）：**
 - 每个 preset 是一行声明在 bundle patch 中的 `@deepseek-ai/dsh-agent-preset`；`config.plugins` 持有子插件行（工具、提示段、带 `isolate` realm 的组，以及以包子路径 `dsh-more-agent-presets/presets/<id>/` 引用的本插件内嵌 `.mjs` 插件；多个 preset 共用的资源放在 `dsh-more-agent-presets/presets/shared/`）。
-- preset `id`（`chat-agent`、`chat-subagent`、`codex-coding-agent`、`iflow-coding-agent`、`iflow-cre-agent`、`pair-coding-agent`、`qwencode-coding-agent`）与旧版本一致，已有会话的选择不会失效；`chat-subagent` 是本 bundle 这次新增的一行，它是新 preset，而不是对 `chat-agent` 的修改。
+- 支持的 preset `id`（`chat-agent`、`chat-subagent`、`codex-coding-agent`、`iflow-coding-agent`、`pair-coding-agent`、`qwencode-coding-agent`）保持稳定，已有会话的选择不会失效；`chat-subagent` 是本 bundle 这次新增的一行，它是新 preset，而不是对 `chat-agent` 的修改。`iflow-cre-agent` 已不再包含在 bundle 中。
 - registry 为在线会话保留声明对应的组合；修改声明只影响之后创建的 Agent。
 
 **多文件 patch、bundle 自身那一行，与根入口产物：**
-- `dsh.bundle.patch` 是一个**有序列表**（`cordis.patch.yml` 外加每个 preset 一个 `presets/<id>.patch.yml`）——这正是 DSH 核心支持的数组形式。宿主会按序组合这 8 个 patch 层；因为这是 bundle，生效时机是下一次启动，而不是热挂载。
-- `cordis.patch.yml` 声明的是这个 bundle **自身**的 loader 行（`id`/`name` 都是 `dsh-more-agent-presets`），`index.mjs` 是它背后的空插件。这一行才是让 bundle 出现在运行中组合里的东西，也是每个 bundle 给自身声明行的固定做法（`dshmarket` 插的是 `dsh-market` / `dshmarket`；`@deepseek-ai/dsh-web-app` 插的是 `web-runtime` / `@deepseek-ai/dsh-web-app`）。缺了它，`dshmarket` 的存活判定（`liveIncludes`）无从匹配——7 个 preset 行的 `name` 是 `@deepseek-ai/dsh-agent-preset`——插件管理器于是每次打开页面都显示*「已安装，重启后生效」*，重启也不例外，而 7 个 preset 其实一直是好的。
+- `dsh.bundle.patch` 是一个**有序列表**（`cordis.patch.yml` 外加每个 preset 一个 `presets/<id>.patch.yml`）——这正是 DSH 核心支持的数组形式。宿主会按序组合这 7 个 patch 层；因为这是 bundle，生效时机是下一次启动，而不是热挂载。
+- `cordis.patch.yml` 声明的是这个 bundle **自身**的 loader 行（`id`/`name` 都是 `dsh-more-agent-presets`），`index.mjs` 是它背后的空插件。这一行才是让 bundle 出现在运行中组合里的东西，也是每个 bundle 给自身声明行的固定做法（`dshmarket` 插的是 `dsh-market` / `dshmarket`；`@deepseek-ai/dsh-web-app` 插的是 `web-runtime` / `@deepseek-ai/dsh-web-app`）。缺了它，`dshmarket` 的存活判定（`liveIncludes`）无从匹配——6 个 preset 行的 `name` 是 `@deepseek-ai/dsh-agent-preset`——插件管理器于是每次打开页面都显示*「已安装，重启后生效」*，重启也不例外，而 6 个 preset 其实一直是好的。
 - 部分第三方工具只识别字符串形式，并按「声明的根入口产物」判断已安装的构建是否可加载。`index.mjs`（通过 `main`、`exports["."]` 声明，并由 `files` 打进产物）既是为了让这项检查看到一个真实产物，也是为了让上面那一行有个真正的插件可挂。
 - **不要删除那一行自身行，也不要删除 `index.mjs`、`main` 或 `exports["."]`。** 缺了它们，插件管理器会把本插件标成损坏（*「已安装，校验未通过／声明的入口产物缺失」*）、拒绝安装或更新（*「updated build has no loadable entry」*），或者永远显示「重启后生效」——尽管 DSH 本身能正常加载这个 bundle。
 
@@ -179,7 +166,7 @@ dsh plugin --profile web add github:R-LEI2536/dsh-more-agent-presets
 dsh plugin --profile web remove dsh-more-agent-presets
 ```
 
-卸载 bundle 会移除它的 patch 层，7 行 preset 声明随之从 profile 消失；安装在 profile node_modules 下的 preset `plugins` 资源随包移除。0.1.7+ 无需清理 `~/.dsh/.agent-presets`（若从 ≤1.4.x 迁移，参见上方「行为说明」）。
+卸载 bundle 会移除它的 patch 层，6 行 preset 声明随之从 profile 消失；安装在 profile node_modules 下的 preset `plugins` 资源随包移除。0.1.7+ 无需清理 `~/.dsh/.agent-presets`（若从 ≤1.4.x 迁移，参见上方「行为说明」）。
 
 ## 许可证
 

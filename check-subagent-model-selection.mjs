@@ -39,7 +39,6 @@ import { readFileSync } from 'node:fs'
 const OPTED_IN = [
   'qwencode-coding-agent',
   'iflow-coding-agent',
-  'iflow-cre-agent',
   'pair-coding-agent',
   'codex-coding-agent',
 ]

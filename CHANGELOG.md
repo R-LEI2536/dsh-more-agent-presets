@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## [Unreleased]
+
+### Removed
+
+- **IFlow Creation Mode (`iflow-cre-agent`) is no longer supported.** Its bundle patch, preset resources, and dedicated regression check were removed; the supported bundle now publishes six presets, and existing profiles must select another preset after upgrading.
+
 ## [1.10.0] - 2026-11-14
 
 ### Changed (`the bundle now targets DSH 0.2.2-rc.3`)

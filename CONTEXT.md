@@ -9,7 +9,7 @@
 _Avoid_: preset.yml、preset 目录、agent.cordis.yml（已废弃的旧机制）
 
 **Patch layer**:
-一个「Loader patch 条目列表」的 YAML 文件，按顺序叠加在 profile 组合之上；本 bundle 通过 `dsh.bundle.patch` 发布八个这样的文件。
+一个「Loader patch 条目列表」的 YAML 文件，按顺序叠加在 profile 组合之上；本 bundle 通过 `dsh.bundle.patch` 发布七个这样的文件。
 _Avoid_: 配置文件、覆盖文件
 
 **Preset plane**:
@@ -73,28 +73,28 @@ tool scope 只允许一个 owner）。两者都省略就继承父会话模型。
 `@deepseek-ai/dsh-tool-subagent/model-selection-settings` 提供；0.2.2-rc.1 起缺这一行**不再**让 preset 挂载失败，只是显式路由被
 限制在父会话那条（`list_subagent_models` 也回落到父路由）。0.2.2-rc.1 还删除了开关的 per-Agent 安装：派活工具与 lister 注册在
 **preset 的 standing 层**，每个 Agent 继承它们——所以 **Catalog mask** 必须用两个名字的 allow-list，强制面仍然只能是
-**Delegation guard**。本 bundle 的 5 个编程 preset 与
+**Delegation guard**。本 bundle 的 4 个编程 preset 与
 `chat-subagent` 都开启；后者因此多一个只读的 `list_subagent_models`，**Delegator preset** 的不变量随之读作「只有一个能
 动手的工具」。`chat-subagent` 的 **Delegation guard** 另加一条保险：这份名单非空时，depth-0 的 `subagent` 调用必须点名
 `provider`+`model`，不点名会被拒；名单为空、开关关闭或策略读不到时仍走「省略即继承」（fail open）。
-落脚点由终端那一行报出：`<presetId>/subagent-route-log: subagent <id> route <provider>/<model>`（5 个编程 preset 挂
+落脚点由终端那一行报出：`<presetId>/subagent-route-log: subagent <id> route <provider>/<model>`（4 个编程 preset 挂
 `presets/shared/subagent-route-log.mjs`；`chat-subagent` 由自己的 `delegator` 打同一行）。
 _Avoid_: 子模型、子 agent 默认模型（都不指这组开关与它的授权名单）、把 `modelSelectionSettings` 当现行键名（0.2.2 已改名）
 
 **Preset switch**:
-Web 新会话先按默认 preset 建好，再通过 `agentPresets.select` → `recompose` 换到用户选的 preset：只重挂 agent 的 scope 父链，并**只发一次** `tools/change`。0.2.1 时代各 preset 的派活实例按**挂载顺序**处理这条事件，“装新 / 拆旧”的异步竞态会让 `list_subagent_models` 在旧注册还在时重名，导致会话两个派活工具全丢（1.7.5 实测）；0.2.2-rc.1 删除了 per-Agent 安装、改为每个 preset scope 只注册一次，按源码判断该竞态已不成立。因此 `chat-subagent` 的 `tool-subagent` 行仍留在 `cordis:group` 内（与 5 个编程 preset 同形，且 `check-subagent-model-selection.mjs` 钉死），但行位置已不再是缺陷绕法；宿主升级到 0.2.2-rc.3 后仍需实测一次切换。
+Web 新会话先按默认 preset 建好，再通过 `agentPresets.select` → `recompose` 换到用户选的 preset：只重挂 agent 的 scope 父链，并**只发一次** `tools/change`。0.2.1 时代各 preset 的派活实例按**挂载顺序**处理这条事件，“装新 / 拆旧”的异步竞态会让 `list_subagent_models` 在旧注册还在时重名，导致会话两个派活工具全丢（1.7.5 实测）；0.2.2-rc.1 删除了 per-Agent 安装、改为每个 preset scope 只注册一次，按源码判断该竞态已不成立。因此 `chat-subagent` 的 `tool-subagent` 行仍留在 `cordis:group` 内（与 4 个编程 preset 同形，且 `check-subagent-model-selection.mjs` 钉死），但行位置已不再是缺陷绕法；宿主升级到 0.2.2-rc.3 后仍需实测一次切换。
 _Avoid_: “换模式”（preset 不是 permission mode）、把它当成配置问题（它是挂载顺序）
 
 **Team task tools**:
-0.2.2-rc.3 的 Team 任务工具只剩 4 个：`team_task_create` / `team_task_get` / `team_task_list` / `team_task_update`。它们由 `dsh-base` 挂载的 `agent-team` + `tool-agent-team` 注册（base 组合新增的一对行），且是 plugin scope 的**条件注册**（`when → agentTeams.isEnabled(agent)`）：只有 Session 的 Team 模式开启时才出现——Team 模式是 Session 状态、默认关闭、由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关切换（`remote.agentTeams.setEnabled`），`/team` 命令已删除。Team 成员不再用 `spawn_teammate` 创建（该工具已删除），改用 `subagent` / `subagent_fork`（可带可选 `name`，回执 `started subagent <name>`）；任务结果用 `owner`（名称）取代 `ownerId`，无主过滤用 `unowned: true`。因为这些注册是**继承**来的，`chat-agent` 的 **Tool mask** 与 `chat-subagent` 的 **Catalog mask** 都能把它们藏掉；5 个编程 preset 没有 mask，Team 模式开启时会列出这 4 个工具。以上是 rc.3 源码层面的结论；本机宿主尚未切到 rc.3，目录是否真的不再列出待运行期实测（`TODO.md` 有对应条目）。
+0.2.2-rc.3 的 Team 任务工具只剩 4 个：`team_task_create` / `team_task_get` / `team_task_list` / `team_task_update`。它们由 `dsh-base` 挂载的 `agent-team` + `tool-agent-team` 注册（base 组合新增的一对行），且是 plugin scope 的**条件注册**（`when → agentTeams.isEnabled(agent)`）：只有 Session 的 Team 模式开启时才出现——Team 模式是 Session 状态、默认关闭、由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关切换（`remote.agentTeams.setEnabled`），`/team` 命令已删除。Team 成员不再用 `spawn_teammate` 创建（该工具已删除），改用 `subagent` / `subagent_fork`（可带可选 `name`，回执 `started subagent <name>`）；任务结果用 `owner`（名称）取代 `ownerId`，无主过滤用 `unowned: true`。因为这些注册是**继承**来的，`chat-agent` 的 **Tool mask** 与 `chat-subagent` 的 **Catalog mask** 都能把它们藏掉；4 个编程 preset 没有 mask，Team 模式开启时会列出这 4 个工具。以上是 rc.3 源码层面的结论；本机宿主尚未切到 rc.3，目录是否真的不再列出待运行期实测（`TODO.md` 有对应条目）。
 _Avoid_: nine Team tools、把 Team 工具当 own-layer 注册（rc.3 前的旧结论，已不成立）、`spawn_teammate`
 
 **Subagent control tools**:
-`@deepseek-ai/dsh-tool-subagent-control` 注册的 `send_message` / `list_agents` / `wait_agent`（以及可选的 `interrupt_agent`）。0.2.2-rc.3 起 `send_message` 与 `interrupt_agent` 的参数从 `agent_id` 改为 `agent`（名称或 Session id），`list_agents` 每行是 `<name> [status] — description`，`wait_agent` 只等收件箱（`noProgress` 语义删除，且不会唤醒成员）。本 bundle 的 5 个编程 preset 与官方 `dsh-base` / Web `standard`·`cordis`·`ptc` 一样在 control 行写 `config: { interrupt: false }`，所以模型看不到 `interrupt_agent`（中断服务 API 仍在）。Web 组合还把宿主平面的 `tool-subagent-control` 置 `disabled: true`（`web-app/cordis.patch.yml:589-590`），而 `chat-agent` / `chat-subagent` 自身不挂该行——所以这两个 preset 在 Web 部署下根本没有 control 工具，不是被 mask 藏掉；只有 5 个编程 preset 自挂这一行。
+`@deepseek-ai/dsh-tool-subagent-control` 注册的 `send_message` / `list_agents` / `wait_agent`（以及可选的 `interrupt_agent`）。0.2.2-rc.3 起 `send_message` 与 `interrupt_agent` 的参数从 `agent_id` 改为 `agent`（名称或 Session id），`list_agents` 每行是 `<name> [status] — description`，`wait_agent` 只等收件箱（`noProgress` 语义删除，且不会唤醒成员）。本 bundle 的 4 个编程 preset 与官方 `dsh-base` / Web `standard`·`cordis`·`ptc` 一样在 control 行写 `config: { interrupt: false }`，所以模型看不到 `interrupt_agent`（中断服务 API 仍在）。Web 组合还把宿主平面的 `tool-subagent-control` 置 `disabled: true`（`web-app/cordis.patch.yml:589-590`），而 `chat-agent` / `chat-subagent` 自身不挂该行——所以这两个 preset 在 Web 部署下根本没有 control 工具，不是被 mask 藏掉；只有 4 个编程 preset 自挂这一行。
 _Avoid_: `agent_id`、把 `interrupt_agent` 当默认可见工具、以为两个 chat preset 能看到 control 工具
 
 **Skill `dsh-doc`**:
-0.2.2-rc.3 官方 `@deepseek-ai/dsh-agent-preset` 的 `skills/` 只剩 `dsh-doc`：`cordis-plugin-development`、`editing-cordis-compositions`、`cordis-composition-reference`、`agent-experience` 已合并进它并删除。`iflow-cre-agent` 的 prompt 因此让模型加载 `dsh-doc`；`customSkillDirs` 机制不变，只是可加载的名字变了。
+0.2.2-rc.3 官方 `@deepseek-ai/dsh-agent-preset` 的 `skills/` 只剩 `dsh-doc`：`cordis-plugin-development`、`editing-cordis-compositions`、`cordis-composition-reference`、`agent-experience` 已合并进它并删除。官方 `@deepseek-ai/dsh-agent-preset` 的 prompt 因此让模型加载 `dsh-doc`；`customSkillDirs` 机制不变，只是可加载的名字变了。IFlow Creation Mode (`iflow-cre-agent`) 已停止随本 bundle 发布。
 _Avoid_: 旧四个 skill 名（rc.3 下模型加载会失败）
 
 ## Flagged ambiguities
