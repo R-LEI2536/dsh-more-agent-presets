@@ -54,11 +54,12 @@ node check-codex-preset-isolation.mjs /path/to/deepseek-harness
 
 ## DSH 适配边界
 
-- 保留每份上游正文的任务、表达与测试策略差异，包括 GPT-6 Luna 的测试限制。
-- 将 Codex 身份与编辑工具适配为 DeepSeek Harness，`update_plan` 映射为 `todo_write`。
-- 将上游专用异步提问接口转成当前 collaboration mode 下的 `ask_user_question` 规则。
-- 将 `functions.exec` 批量调用建议转换为可用工具的独立调用/并行建议；搜索与读取使用 DSH 原生工具。
-- 技能和应用发现按当前 DSH catalog 与可用工具处理，去掉 Codex 专用 cloud/orchestrator、`ALL_TOOLS` 和连接器发现协议。这样也不会把插件链接中的双花括号误当成 DSH 提示词变量。
-- fallback 移除 Codex 专属 approval mode 验证规则，继续使用宿主权限信息；Plan/Default、环境与权限插件独立组合。
+- 身份首句、人格描述、模型声明和来源归属保留上游原文，fallback 也保留 Codex CLI 身份。运行平台不构成改写这些内容的理由。
+- 保留每份上游正文的任务、表达与测试策略差异，包括 GPT-6 Luna 的测试限制。插件使用决策、消息发送授权和审批拒绝说明也保留原文。
+- 将编辑接口 `apply_patch` 映射为 `edit`/`write`，`update_plan` 映射为 `todo_write`。末尾以 `Available tools` 补充实际工具约定。
+- 将上游专用异步提问段落转成当前 collaboration mode 下的同步 `ask_user_question` 规则。这会改变并行等待方式，属于运行时语义适配，不是原文直用。
+- 将 `functions.exec` 批量调用建议转换为可用工具的独立调用/并行建议；搜索与读取使用 DSH 原生工具。AGENTS.md 的注入位置说明按宿主上下文处理，ImageGen 建议以实际可用工具为条件。
+- 技能和应用发现按当前 DSH catalog 与可用工具处理，替换 Codex 专用 cloud/orchestrator、`ALL_TOOLS` 和插件链接发现协议，保留其余 Plugins and Apps 正文。这样也不会把插件链接中的双花括号误当成 DSH 提示词变量。
+- fallback 移除 Codex 专属 approval mode 验证规则，继续使用宿主权限信息。这会改变该条件分支的验证时机，属于运行时语义适配。Plan/Default、环境与权限插件独立组合。
 
 这些是适配规则；新增同步时应逐项重新核对，不能将新工具名称机械替换成语义不同的 DSH 工具。

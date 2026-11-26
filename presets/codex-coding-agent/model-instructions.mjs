@@ -11,7 +11,7 @@ const questionGuidance = 'Use `ask_user_question` for user questions according t
 const skillLoadGuidance = 'Load a skill from the current available-skills catalog with the `skill` tool before applying it. Use only catalog names. Avoid re-reading skills already loaded in the conversation.'
 const skillReferenceGuidance = "Resolve relative file references against the directory containing the loaded skill. Use the indicated tools to read referenced resources. The current skill catalog and loaded instructions define the supported access mechanisms."
 const integrationGuidance = 'Use only tools and integrations exposed in the current session. When a requested integration is unavailable, explain the concrete limitation and continue with available capabilities when they can satisfy the request.'
-const harnessGuidance = `# DeepSeek Harness tools
+const toolGuidance = `# Available tools
 
 Use \`read\` to inspect text, \`list_directory\` to browse directories, \`glob\` to discover paths, and \`grep\` to search contents. Use \`edit\` for literal replacements and \`write\` to create or replace files. Read existing files before changing them. Use the available shell tool for commands and the job tools to collect background results.
 
@@ -26,8 +26,10 @@ function readBody(file) {
 }
 
 export function adaptInstructions(raw) {
-  let text = raw.replace(/^You are [^\n]+/, "You are Codex, a coding agent running in DeepSeek Harness. You and the user share a workspace, and your job is to collaborate until their intended goal is completely handled.")
-  text = text.replace(/\n# Plugins and Apps\n[\s\S]*$/, `\n${integrationGuidance}`)
+  let text = raw
+  text = text.replace(/^Plugins are bundles of skills, tools, or both\.[^\n]*/m, integrationGuidance)
+  text = text.replace(/^Filter `ALL_TOOLS`[^\n]*/m, 'Use the current tool and skill catalogs to find relevant capabilities by name or description.')
+  text = text.replace(/^A user can also tag a plugin using [^\n]*/m, 'When the user tags or requests a plugin or app, prefer its relevant capabilities for that turn when exposed in the current session.')
   text = text.replace(/^Open and read the skill according to its location:[^\n]*/m, skillLoadGuidance)
   text = text.replace(/^When a `SKILL\.md` file references another file or resource,[^\n]*/m, skillReferenceGuidance)
   text = text.replace(/Be mindful of whether to run validation commands proactively\.[\s\S]*?(?=\n## Ambition vs\. precision)/, '')
@@ -43,17 +45,10 @@ export function adaptInstructions(raw) {
     .replaceAll('after calling `apply_patch` on them', 'after editing them')
     .replaceAll('using `apply_patch`', 'using `edit` or `write`')
     .replaceAll('terminal commands and apply patches', 'terminal commands and edit files')
-    .replaceAll('the Codex CLI', 'DeepSeek Harness')
-    .replaceAll('Codex CLI is an open source project led by OpenAI.', 'The Codex behavior in this preset is adapted from OpenAI Codex.')
     .replaceAll('e.g., `cat` a single file', 'e.g., reading a single file')
     .replaceAll('exec_command calls', 'shell tool calls')
     .replaceAll('the `cmd` argument', 'the `command` argument')
-    .replaceAll(', or `$CODEX_HOME`', '')
-    .replaceAll('skill or plugin', 'skill')
-    .replaceAll('an auto-review rejection', 'an approval or tool rejection')
-    .replaceAll('automatic approval review rejected the action', 'the approval or tool layer rejected the action')
-    .replaceAll('approval auto-review block', 'approval rejection')
-  return `${text.trim()}\n\n${harnessGuidance}`
+  return `${text.trim()}\n\n${toolGuidance}`
 }
 
 export function instructionTable() {
