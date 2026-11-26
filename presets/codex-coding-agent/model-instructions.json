@@ -1,0 +1,32 @@
+{
+  "upstream": {
+    "repository": "https://github.com/openai/codex",
+    "tag": "rust-v0.172.0",
+    "commit": "3d86e43b075adeba2193ec5c22ac92f55afd82e6",
+    "catalog": "codex-rs/models-manager/models.json",
+    "fallback": "codex-rs/models-manager/prompt.md"
+  },
+  "fallback": "ref/instructions/fallback.md",
+  "templates": [
+    {
+      "models": ["gpt-6-luna"],
+      "file": "ref/instructions/gpt-6-luna.md"
+    },
+    {
+      "models": ["gpt-6-sol"],
+      "file": "ref/instructions/gpt-6-sol.md"
+    },
+    {
+      "models": ["gpt-6-astra", "gpt-6.1-terra"],
+      "file": "ref/instructions/gpt-6-astra.md"
+    },
+    {
+      "models": ["gpt-6.1-sol"],
+      "file": "ref/instructions/gpt-6.1-sol.md"
+    },
+    {
+      "models": ["gpt-6.2-sol", "gpt-6.2-astra"],
+      "file": "ref/instructions/gpt-6.2.md"
+    }
+  ]
+}
