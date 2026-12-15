@@ -1,6 +1,6 @@
 {
   "name": "dsh-more-agent-presets",
-  "version": "1.11.0",
+  "version": "1.12.0",
   "description": "多个可选择的 DeepSeek Harness Agent Presets 集合（声明式 preset bundle，DSH 0.3.0-rc.2+）",
   "type": "module",
   "main": "./index.mjs",
@@ -36,6 +36,7 @@
     "@deepseek-ai/dsh-command-compact": "0.3.0-rc.2",
     "@deepseek-ai/dsh-compaction-basic": "0.3.0-rc.2",
     "@deepseek-ai/dsh-compaction-tool-result-pruner": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-latest-reminder": "0.3.0-rc.2",
     "@deepseek-ai/dsh-persona": "0.3.0-rc.2",
     "@deepseek-ai/dsh-plan-mode": "0.3.0-rc.2",
     "@deepseek-ai/dsh-skill-filesystem": "0.3.0-rc.2",

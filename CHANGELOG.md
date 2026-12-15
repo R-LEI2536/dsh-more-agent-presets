@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.12.0] - 2026-12-15
+
+### Changed (`chat-agent` now mirrors the official `chat` preset)
+
+- **`chat-agent` adopts the official chat capability set.** The preset now mounts `latest-reminder`, `tool-web` (`web_search` + `web_fetch`, with `fetch: true` and `searchTimeoutMs: 60000`) and the existing `compaction-basic` / `command-compact` group, the same rows the official `chat` preset declares in DSH 0.3.0-rc.2. Our only structural difference is the persona row: `model-persona.mjs` replaces `@deepseek-ai/dsh-persona`, picks the text for the session's current model from `presets/shared/model-personas.json`, registers it with `complete: true`, and suppresses runtime context — the same complete-prompt, no-runtime-context effect the official row gets from `complete: true` + `includeRuntimeContext: false`.
+- **DeepSeek models use the official chat persona verbatim.** The table's old DeepSeek-R1 / DeepSeek-Reasoner row was replaced by one `deepseek` prefix row whose text is exactly `该助手为DeepSeek，由深度求索公司创造。`. Every DeepSeek chat model (for example `deepseek-v4.1-flash`, `deepseek-r1`, `deepseek-reasoner`) now resolves to that text; other models keep their per-model rows (Codex GPT-5/GPT-6, Qwen, Gemini 3.7/3.8) and unknown models keep the generic `default`.
+- **The old `no-tools` row is no longer mounted by `chat-agent`.** The zero-tool mask would have refused `web_search` / `web_fetch`; removing it lets the preset expose the official chat tool surface. `presets/chat-agent/no-tools.mjs` and its `check-no-tools.mjs` gate stay in the repository and package export for profiles that explicitly opt into a zero-tool composition, but `chat-agent` no longer references them. File, command and delegation tools remain absent because the preset mounts no such rows and the shipped Web composition disables the base model-facing rows.
+- **New dependency `@deepseek-ai/dsh-latest-reminder@0.3.0-rc.2`; the bundle now ships 24 exact-pinned dependencies.** `engines.dsh` and both DSH peer ranges are unchanged from 1.11.0, and all `@deepseek-ai/dsh-*` dependencies remain exact `0.3.0-rc.2`.
+- **Checks and docs.** `check-model-persona.mjs` pins the DeepSeek persona text for several model ids and the provider-prefixed forms, and asserts that `chat-agent.patch.yml` carries `latest-reminder`, `tool-web` with the official config, and both compaction rows without a `no-tools` row. Both READMEs and `CONTEXT.md` replace the zero-tool description with the official-chat alignment; `presets/shared/model-personas.md` documents the intentional `deepseek` prefix row; `TODO.md` records this round.
+- **Verification in this round.** `pnpm install --store-dir=.pnpm-cache/v11 --config.minimumReleaseAge=0` resolved the new dependency at `0.3.0-rc.2`, and a following `pnpm install --frozen-lockfile …` reported the lockfile up to date; `pnpm-lock.yaml` is ignored and not committed. All eight `check-*.mjs` gates ran green, and `presets/chat-agent.patch.yml` parsed with the installed `yaml@2.9.1` as a four-row preset (`model-persona`, `latest-reminder`, `tool-web`, compaction). **Not measured:** a real DSH `0.3.0-rc.2` host run (the local Node is 24.18.0, below the target DSH minimum) and the compatibility gate, which this branch leaves unchanged from 1.11.0.
+
 ## [1.11.0] - 2026-12-15
 
 ### Changed (`the bundle now targets DSH 0.3.0-rc.2`)
