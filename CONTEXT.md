@@ -20,9 +20,9 @@ _Avoid_: sandbox、namespace
 profile 级作用域，拥有共享服务（会话、token meter、沙箱策略、模型路由）以及那些「preset 只读取其服务」的行。
 _Avoid_: 全局、core
 
-**Zero-tool preset**:
-子插件列表中不含任何模型可见工具行的 preset；它的 agent 只能对话，不能产生动作。**继承面**由 preset 层的 tool mask（`ctx.tools.restrict({ allow: [] })`）清空；agent 自身 scope 的注册不受任何 restriction 影响，靠同层 `ctx.tools.guard(...)` 拒绝执行兜底。DSH 0.2.2-rc.3 起 Team 工具不再是这类 own-layer 注册：4 个 `team_task_*` 是 base 组合的**继承 + 条件注册**（只有 Session 的 Team 模式开启时才注册，默认关闭，见 **Team task tools**），因此也被这条 mask 藏掉。
-_Avoid_: minimal preset（那是随 DSH 发布的 `minimal`，它保留了持久 shell）
+**Chat preset**:
+对齐官方 `chat` preset 的聊天模式：完整 persona、`latest-reminder`、`tool-web`（`web_search` / `web_fetch`）与压缩组；不自挂读写文件、命令或派活行。persona 由 **Model persona** 从共享表按当前模型选择，DeepSeek 模型使用官方 `chat` 人设原文。旧的 `no-tools` 小插件仍随包导出，但 `chat-agent` 已不再挂载它。
+_Avoid_: zero-tool preset、minimal preset（`minimal` 是随 DSH 发布、保留持久 shell 的 preset）
 
 **Model persona**:
 按模型 id 切换 persona 文本的声明；`chat-agent` 用它实现「所选文案即全部系统提示词」。模型 id 取**会话选定**
@@ -30,12 +30,13 @@ _Avoid_: minimal preset（那是随 DSH 发布的 `minimal`，它保留了持久
 agent 创建时的 profile 默认值。表与插件位于 `presets/shared/`（`model-personas.json` +
 `model-persona.mjs`），因为**两个聊天 preset 共用**：`chat-agent` 把它当作全部提示词，`chat-subagent`
 导入它、再追加自己的派活说明（`presets/chat-subagent/delegation-note.md`，可由 `delegator` 行的
-`delegationNote` 覆盖）。patch 的 `model-persona` 行不带 `config`，没有副本可同步；
+`delegationNote` 覆盖）。DeepSeek 模型（模型 id 以 `deepseek` 开头）解析到官方 `chat` preset 的
+人设原文 `该助手为DeepSeek，由深度求索公司创造。`。patch 的 `model-persona` 行不带 `config`，没有副本可同步；
 `presets/chat-agent/model-persona.mjs` 只是兼容 re-export（≤1.6.2 发布过那个路径），指向同一模块实例。
 _Avoid_: 静态 persona（固定一句文案的 persona 行）
 
 **Tool mask**:
-preset 层小插件以 `ctx.tools.restrict({ allow: [] })` 屏蔽 agent 继承的工具面（全局层 + 祖先 scope）；restriction 按 scope 链生效——preset 的 standing scope 是每个选中 agent 的父 scope，因此只影响该 preset。restriction 只管**继承**面：agent **自身层**注册的工具不受任何 restriction 约束（`view()` 跳过 own 层，再把它无条件叠加进可见集），own 层只能由 guard 在调用时拦。0.2.2-rc.3 起 Team 任务工具与 subagent-control 工具都来自 base 组合的**继承**注册（见 **Team task tools**），不再落在这条 own-layer 豁免里；豁免现在只剩「第三方/宿主插件把工具写进 agent own layer」这种情况，由 guard 兜底。chat-agent 用空 allow-list 即可；chat-subagent 的 **Catalog mask** 装在单个 agent scope 上，且必须写成两个名字的 allow-list（见下）。
+preset 层小插件以 `ctx.tools.restrict({ allow: [] })` 屏蔽 agent 继承的工具面（全局层 + 祖先 scope）；restriction 按 scope 链生效——preset 的 standing scope 是每个选中 agent 的父 scope，因此只影响该 preset。restriction 只管**继承**面：agent **自身层**注册的工具不受任何 restriction 约束（`view()` 跳过 own 层，再把它无条件叠加进可见集），own 层只能由 guard 在调用时拦。0.2.2-rc.3 起 Team 任务工具与 subagent-control 工具都来自 base 组合的**继承**注册（见 **Team task tools**），不再落在这条 own-layer 豁免里；豁免现在只剩「第三方/宿主插件把工具写进 agent own layer」这种情况，由 guard 兜底。chat-agent 不再挂 tool mask；`presets/chat-agent/no-tools.mjs` 仍是一个可显式引用的空 allow-list 插件。`chat-subagent` 的 **Catalog mask** 装在单个 agent scope 上，且必须写成两个名字的 allow-list（见下）。
 _Avoid_: `toolFilter`（0.2.1 起 `@deepseek-ai/dsh-tool-subagent` 已删除该配置键：子 agent 的工具集只由它所在的 preset 决定）
 
 **Catalog mask**:
@@ -44,7 +45,7 @@ _Avoid_: 把它当强制面、把 `restrict({ allow: [] })` 写回 preset 层（
 
 **Delegator preset**:
 顶层会话**只被允许调用一个能启动工作的工具**（`subagent`）的 preset；开了 **Subagent model selection** 之后另有只读的 `list_subagent_models`，所以不变量读作「只有一个能**启动工作**的工具」。不变量说的是**能调用**，不是**目录里只有它**：本 preset 的 `config.plugins` 必须挂真实的工具行（被派出去的子 agent 要用这些行），这些行留在 preset 平面供子 agent 继承，顶层会话的目录则由 **Catalog mask** 收窄到那两个名字；**Delegation guard** 在调用时兜底拒绝其余一切。Team 工具在 rc.3 下是 base 组合的**继承 + 条件注册**（见 **Team task tools**）：`agent-team` + `tool-agent-team` 只在 Session 的 Team 模式开启时注册 4 个 `team_task_*`（默认关闭、由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关开启，`/team` 命令已删除），所以顶层目录的 allow-list mask 能把它们藏掉；**Delegation guard** 仍不放行任何 Team 名字，并继续作为第三方/宿主插件把工具注册进 agent own layer 时的兜底（对未注册名字惰性）。
-_Avoid_: one-tool preset（易与 zero-tool preset 混淆）、subagent preset
+_Avoid_: one-tool preset（易与 **Chat preset** 混淆）、subagent preset
 
 **Delegation contract**:
 `chat-subagent` 两段提示词共同定义的派活分工：被派出的子 agent **只采集证据**（观察、路径与行号、原文片段、无法确定的项与相互矛盾的证据），不替用户回答、不替派活方做决定；顶层会话**自己判断并负责最终回答**——不原样转发用户问题、不把子 agent 的结论当作自己的答案，证据不足或报告冲突时派一个**更窄的定向探针**（禁止重放同一任务）。两半分别住在 `presets/chat-subagent/delegation-note.md`（顶层）与 `presets/chat-subagent.patch.yml` 的 `subagent-persona` 行（子 agent）。**Delegation guard** 与 **Catalog mask** 只决定「能不能调用」，判断这一步没有机制可强制，所以这段文本本身就是行为约束，`check-delegator.mjs` 钉住它的锚点句。
@@ -88,7 +89,7 @@ Web 新会话先按默认 preset 建好，再通过 `agentPresets.select` → `r
 _Avoid_: “换模式”（preset 不是 permission mode）、把它当成配置问题（它是挂载顺序）
 
 **Team task tools**:
-0.2.2-rc.3 的 Team 任务工具只剩 4 个：`team_task_create` / `team_task_get` / `team_task_list` / `team_task_update`。它们由 `dsh-base` 挂载的 `agent-team` + `tool-agent-team` 注册（base 组合新增的一对行），且是 plugin scope 的**条件注册**（`when → agentTeams.isEnabled(agent)`）：只有 Session 的 Team 模式开启时才出现——Team 模式是 Session 状态、默认关闭、由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关切换（`remote.agentTeams.setEnabled`），`/team` 命令已删除。Team 成员不再用 `spawn_teammate` 创建（该工具已删除），改用 `subagent` / `subagent_fork`（可带可选 `name`，回执 `started subagent <name>`）；任务结果用 `owner`（名称）取代 `ownerId`，无主过滤用 `unowned: true`。因为这些注册是**继承**来的，`chat-agent` 的 **Tool mask** 与 `chat-subagent` 的 **Catalog mask** 都能把它们藏掉；5 个编程 preset 没有 mask，Team 模式开启时会列出这 4 个工具。以上是 rc.3 源码层面的结论；本机宿主尚未切到 rc.3，目录是否真的不再列出待运行期实测（`TODO.md` 有对应条目）。
+0.2.2-rc.3 的 Team 任务工具只剩 4 个：`team_task_create` / `team_task_get` / `team_task_list` / `team_task_update`。它们由 `dsh-base` 挂载的 `agent-team` + `tool-agent-team` 注册（base 组合新增的一对行），且是 plugin scope 的**条件注册**（`when → agentTeams.isEnabled(agent)`）：只有 Session 的 Team 模式开启时才出现——Team 模式是 Session 状态、默认关闭、由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关切换（`remote.agentTeams.setEnabled`），`/team` 命令已删除。Team 成员不再用 `spawn_teammate` 创建（该工具已删除），改用 `subagent` / `subagent_fork`（可带可选 `name`，回执 `started subagent <name>`）；任务结果用 `owner`（名称）取代 `ownerId`，无主过滤用 `unowned: true`。因为这些注册是**继承**来的，`chat-subagent` 的 **Catalog mask** 可以把它们藏掉；5 个编程 preset 与 `chat-agent` 没有 mask，Team 模式开启时会列出这 4 个工具。以上是 rc.3 源码层面的结论；本机宿主尚未切到 rc.3，目录是否真的不再列出待运行期实测（`TODO.md` 有对应条目）。
 _Avoid_: nine Team tools、把 Team 工具当 own-layer 注册（rc.3 前的旧结论，已不成立）、`spawn_teammate`
 
 **Subagent control tools**:
@@ -102,22 +103,24 @@ _Avoid_: 旧四个 skill 名（rc.3 下模型加载会失败）
 ## Flagged ambiguities
 
 - “preset id” 在本仓库指 `config.id`（如 `chat-agent`），**不是** Loader 行 id（`preset-chat-agent`）。会话日志记录的是前者，因此只有前者被冻结。
-- “minimal” 容易被读成「零工具」：`minimal` 是随 DSH 发布的 preset、挂了持久 shell；本仓库里零工具的是 `chat-agent`。
+- “minimal” 容易被读成「零工具」：`minimal` 是随 DSH 发布的 preset、挂了持久 shell；本仓库的 `chat-agent` 也不再是零工具（它对齐官方 `chat`，只带 web 工具）。
 - “model-persona” 不是 persona 行的别名：前者是按模型切换文案的插件行（`model-persona.mjs`），后者是 `@deepseek-ai/dsh-persona` 的静态 `prefix` 行（chat-agent 已不用后者）。
 - “只有一个工具”说的永远是**顶层会话能调用**的工具（`chat-subagent`：`subagent` + 只读的 `list_subagent_models`；rc.3 下 Team 任务工具是继承的条件注册，4 个 `team_task_*` 已被 mask 藏掉、也都不可调用），**不是它目录里列出的工具**——顶层目录已被 **Catalog mask** 收窄到两个派活名字，preset 挂载的其余行由 **Delegation guard** 在调用时拒绝；delegated child 看到的是 preset 挂载的全部行，放行的是 **Subagent tool list**。
 
 ## Example dialogue
 
-> **Dev:** 我想给聊天 preset 加个搜索工具，行吗？
-> **Maintainer:** 那就不是 zero-tool preset 了——`config.plugins` 里出现任何一行 `@deepseek-ai/dsh-tool-*` 都会改变它的身份。搜索属于别的 preset。
+> **Dev:** `chat-agent` 现在是官方聊天模式那种吗？
+> **Maintainer:** 能力集对齐官方 `chat`：`latest-reminder`、`tool-web`、压缩组都在；唯一刻意的差异是 persona 行用 `model-persona`，按当前模型从共享表选文案，DeepSeek 模型用官方原文。
+> **Dev:** 那旧 `no-tools` 插件还挂在 `chat-agent` 上吗？
+> **Maintainer:** 不挂了；它仍在包导出里，供显式需要零工具组合的 profile 使用。
 > **Dev:** 那 `chat-agent` 的 preset id 是 `preset-chat-agent` 吧？
 > **Maintainer:** preset id 是 `chat-agent`；`preset-chat-agent` 只是 patch 层里的行 id，用来定位这一行 patch。
 > **Dev:** chat-agent 的 persona 文案要改，改哪里？
 > **Maintainer:** 改 `presets/shared/model-personas.json` 一处即可——插件（`presets/shared/model-persona.mjs`）
 > 运行时直接读它，patch 里没有副本；`model-personas.md` 只讲怎么选行。注意它会**同时**改到
 > `chat-subagent`，因为两个聊天 preset 共用这份表。
-> **Dev:** 那“可派活”的 `chat-subagent` 也算 zero-tool preset 吗？
-> **Maintainer:** 不算，它是 **Delegator preset**：顶层会话只**能调用**一个能启动工作的工具（另有只读的 `list_subagent_models`；rc.3 下 Team 任务工具是继承的条件注册，4 个 `team_task_*` 已被 mask 藏掉、一个都不可调用），目录由 **Catalog mask** 收窄到这两个派活名字，
+> **Dev:** 那“可派活”的 `chat-subagent` 呢？
+> **Maintainer:** 它是 **Delegator preset**：顶层会话只**能调用**一个能启动工作的工具（另有只读的 `list_subagent_models`；rc.3 下 Team 任务工具是继承的条件注册，4 个 `team_task_*` 已被 mask 藏掉、一个都不可调用），目录由 **Catalog mask** 收窄到这两个派活名字，
 > 调用时再由 **Delegation guard** 在 preset 的 standing scope 上按调用方 agent 的 depth 分流。mask 不能装在 preset 层：
 > 那会把 delegated child 一起封住，派活就没有意义了；它装在 Agent 自身 scope 上，子 agent 继承不到。子 agent 能用什么，看 **Subagent tool list**。
 > **Dev:** 那给子 agent 加 `bash` 是改名单就行吗？

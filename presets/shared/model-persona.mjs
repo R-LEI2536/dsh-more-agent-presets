@@ -51,9 +51,11 @@
  *     be prepended (`daseinai.gemini-3.8-flash`) while the model's own name may
  *     contain a dot (`gemini-3.7-flash`), so one split rule cannot cover both;
  *   - exact alias match first; otherwise the LONGEST alias that is a prefix of
- *     the key (`qwen3-coder` hits `qwen`, `deepseek-r1-0528` hits
- *     `deepseek-r1`); otherwise the `default` entry. A bare `deepseek` alias
- *     would swallow `deepseek-v4.1-flash` — the source document forbids it.
+ *     the key (`qwen3-coder` hits `qwen`, `deepseek-r1-0528` hits `deepseek`);
+ *     otherwise the `default` entry. The bare `deepseek` alias is intentional:
+ *     every DeepSeek chat model maps to the official chat preset's persona
+ *     text, so a future DeepSeek id does not silently fall through to the
+ *     generic default.
  *
  * Text is used verbatim; `\n` inside a JSON string is a real newline.
  */

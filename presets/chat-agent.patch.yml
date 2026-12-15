@@ -1,35 +1,28 @@
 # Agent preset chat-agent: one `@deepseek-ai/dsh-agent-preset` declaration.
 #
-# A pure-conversation preset: its `config.plugins` list contains NO model-facing
-# tool row, so the preset contributes no tool itself. The `no-tools` row covers
-# both tool planes for these agents -- `ctx.tools.restrict({ allow: [] })` from
-# the preset's standing scope (the scope every selecting Agent is parented to)
-# masks the INHERITED surface, i.e. the deployment-global tool layer (`present`,
-# `plugin_manager`, a profile's extra host tool plugins, and — inherited since
-# 0.2.2-rc.3 — the Team task tools and any subagent-control row a deployment
-# registers), and
-# `ctx.tools.guard(...)` refuses execution of anything registered in an agent's
-# OWN scope, which no restriction can reach -- the backstop for a third-party or
-# host plugin that registers there (see `no-tools.mjs`). Do not "complete" this
-# list with tool rows.
+# Mirrors the official 0.3.0-rc.2 `chat` preset
+# (`packages/bundle/web-app/presets/chat.patch.yml`): a complete persona,
+# `latest-reminder`, `tool-web` (search + fetch), and the compaction group.
 #
-# The persona comes from `model-persona.mjs` (it replaces the
-# `@deepseek-ai/dsh-persona` row): the text is picked per session model -- the
-# model the Session selected (`pending ?? lastUsed` of its `modelSelection`
-# projection, else `agent.options.model`) -- from the verbatim table in
-# `presets/shared/model-personas.json`, which the plugin reads itself at
-# apply time. The row below carries NO `config`: the JSON file is the only copy
-# of the table, so there is nothing to keep in sync. The persona keeps
-# `complete: true` semantics (the picked text IS the whole system prompt: no
-# tool guidance, no skill catalog, no harness identity) and runtime-context
-# suppression (no `Current runtime context` user-role snapshot and no
-# `context()` blocks), which the plugin performs as its two calls.
+# The one difference is the persona row: `model-persona.mjs` replaces
+# `@deepseek-ai/dsh-persona` and picks the system prompt per session model from
+# `presets/shared/model-personas.json`. It still registers the text as the
+# COMPLETE system prompt and suppresses runtime context, the same two effects
+# the official persona row gets from `complete: true` plus
+# `includeRuntimeContext: false`. For DeepSeek models the table's text is the
+# official chat preset's persona text verbatim:
+# `该助手为DeepSeek，由深度求索公司创造。`
+#
+# There is deliberately no `no-tools` row any more: chat mode now has the
+# official `web_search` / `web_fetch` capability. File, command, delegation and
+# other base tools stay out of the session because this preset mounts no such
+# rows and the shipped Web composition disables the base model-facing rows —
+# the same surface contract as the official chat preset.
 #
 # The compaction group keeps automatic (pressure / context-overflow) compaction
-# and the human `/compact` command: a chat session is long by nature. It omits
-# `tool-result-pruner` on purpose -- with no tool rows there are no tool results
-# to prune, and `compaction-basic` reads `toolResultPruner` through an optional
-# `ctx.get`, so the group composes without it.
+# and the human `/compact` command. It omits `tool-result-pruner` like the
+# official chat preset; with only the web tools there is nothing to prune from
+# local tool results.
 #
 # A pure `insert` with no `!!js` expression: nothing here is platform- or
 # environment-conditional.
@@ -40,21 +33,29 @@
         id: chat-agent
         order: 15
         name: "通用聊天模式"
-        description: "纯聊天助手：不调用任何工具，只专注对话本身。"
+        description: "聊天模式：支持联网搜索；系统提示词按当前模型切换。"
         plugins:
-          # `no-tools.mjs` masks the inherited plane and refuses the rest (header).
-          - id: no-tools
-            name: 'dsh-more-agent-presets/presets/chat-agent/no-tools.mjs'
-
-          # `model-persona.mjs` replaces the `@deepseek-ai/dsh-persona` row:
-          # it picks the persona text per session model and makes it the
-          # complete system prompt. The text is NOT here: the plugin reads
+          # `model-persona.mjs` replaces the official `@deepseek-ai/dsh-persona`
+          # row. The text is NOT here: the plugin reads
           # `presets/shared/model-personas.json` (the only copy) itself. It sits
           # in `presets/shared/` because `chat-subagent` reads the same table;
           # `presets/chat-agent/model-persona.mjs` is only a re-export shim kept
           # for overrides written against the pre-1.7.0 path.
           - id: model-persona
             name: 'dsh-more-agent-presets/presets/shared/model-persona.mjs'
+
+          # The DeepSeek chat application's per-turn date / weekday / platform /
+          # language reminder, matching the official chat preset row.
+          - id: latest-reminder
+            name: '@deepseek-ai/dsh-latest-reminder'
+
+          # The official chat preset's web capability: search plus fetch, with
+          # the same fetch and search-timeout settings.
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
 
           # `token-meter` stays host-plane and is resolved from here; only the
           # compaction provider and its only consumer (`command-compact`) share

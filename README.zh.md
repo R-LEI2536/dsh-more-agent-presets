@@ -55,7 +55,7 @@
 
 ### 通用聊天模式 (`chat-agent`)
 
-纯聊天助手：不挂任何工具行，通过 preset 层的 `ctx.tools.restrict({ allow: [] })` 屏蔽**继承得来**的工具，并用 `ctx.tools.guard(...)` 拒绝执行注册在 **agent 自身 scope** 里的工具——因此它不能产生动作：不能读写文件、不能执行命令、不能联网搜索、也不能启动子 agent。两条边界是刻意的，机制与源码指引写在 `presets/chat-agent/no-tools.mjs`：其一，preset 层的 restriction 只覆盖**继承面**（全局层 + 每个祖先 scope），agent 自身 scope 的注册天然豁免。到 DSH 0.2.2-rc.1 为止，这条豁免会让挂了 agent-team 的 profile 把 Team 工具列进**每个** root agent 的工具目录；**DSH 0.2.2-rc.3 起**变了：4 个 `team_task_*`（`spawn_teammate` 与 `/team` 命令均已删除）是 base 组合给出的**继承 + 条件注册**——只有 Session 的 Team 模式开启时才注册，而它默认关闭、由根会话的模型与推理等级菜单里的「启用智能体团队协作」开关开启（`remote.agentTeams.setEnabled`）——所以本 preset 的 mask 同样能把它们藏掉，会话的工具目录里不再出现 Team 工具（这是 rc.3 源码层面的结论；0.3.0-rc.2 宿主上的实际目录检查列在 `TODO.md`）。`ctx.tools.guard(...)` 仍是唯一的强制面，也是「第三方插件把工具注册进 agent own layer」时的兜底；它的名字是惰性的，没注册的名字不产生成本。其二，这个拒绝与「已被过滤的工具」返回的 `unknown tool` 不是同一种。**系统提示词按当前模型自动切换**（Default / Codex GPT-5 · GPT-6 / Qwen / DeepSeek-R1 / Gemini 3.7 · 3.8 文案，表源见 `presets/shared/model-personas.json`），所选文案即该会话的**全部**提示词。自动压缩（上下文压力／溢出触发）与人工 `/compact` 命令保留，因为聊天会话天然很长。当你想要一个聊天对象、而不是一个会动你机器的 agent 时用它。
+对齐官方 DSH 0.3.0-rc.2 的 `chat` preset：挂载同一组四行——完整 persona、`latest-reminder`、`tool-web`（`web_search` + `web_fetch`，`fetch: true`、`searchTimeoutMs: 60000`）以及 `compaction-basic` / `command-compact` 组——唯一刻意的差异是 persona 行换成我们的 `model-persona` 插件：它按当前模型从 `presets/shared/model-personas.json` 选系统提示词，并把它作为会话的**全部**提示词（complete section，runtime context 被抑制）。DeepSeek 模型使用官方聊天模式的 persona 原文 `该助手为DeepSeek，由深度求索公司创造。`。不再挂旧的 `no-tools` 行：这个模式可以联网搜索和抓取网页；和官方聊天模式一样，它不自挂读写文件、命令或派子 agent 的工具行（随产品发布的 Web 组合会禁用 base 的模型可见工具行）。自动压缩与人工 `/compact` 命令保留，让长聊天会话继续可用。
 
 ### 通用聊天模式 · 可派活 (`chat-subagent`)
 
@@ -102,7 +102,7 @@
 
 那一行提供授权名单。随产品发布的 `dsh-base` + `dsh-web-app` 默认挂，本仓库用的 profile 也都有。DSH 0.2.2-rc.1 起它不再是挂载依赖：缺了它开关照样挂上，只是显式路由被限制在父会话那条（`list_subagent_models` 也回落到父路由），所以少一行只损失更宽的名单，不会拖垮整个 preset。在 `0.3.0-rc.2` 上这次读取走实时 `subagentModelSelection` 服务；服务缺失或被禁用时仍走「省略即继承」。
 
-`chat-subagent` 也开了这个开关，所以聊天会话同样能给子 agent 指定模型。它的顶层目录里恰好只有两个派活名字——base 挂的 Team 组合可能带来的 4 个 `team_task_*` 是继承的条件注册，会被 depth-0 allow-list 藏掉（按 rc.3 源码；0.3.0-rc.2 宿主实测待做）——只有一个能**启动工作**，所以它的不变量读作「只有一个能启动工作的工具」。DSH 0.2.2-rc.1 起派活工具留在 preset 的 standing 平面（开关不再按 Agent 安装），每个 Agent 都是继承它；因此 depth-0 mask 必须先 allow-list 这两个名字（见上一节），旧的「自身层豁免」不再成立。`chat-agent` 没有任何工具行，不涉及。
+`chat-subagent` 也开了这个开关，所以聊天会话同样能给子 agent 指定模型。它的顶层目录里恰好只有两个派活名字——base 挂的 Team 组合可能带来的 4 个 `team_task_*` 是继承的条件注册，会被 depth-0 allow-list 藏掉（按 rc.3 源码；0.3.0-rc.2 宿主实测待做）——只有一个能**启动工作**，所以它的不变量读作「只有一个能启动工作的工具」。DSH 0.2.2-rc.1 起派活工具留在 preset 的 standing 平面（开关不再按 Agent 安装），每个 Agent 都是继承它；因此 depth-0 mask 必须先 allow-list 这两个名字（见上一节），旧的「自身层豁免」不再成立。`chat-agent` 没有派活行，不涉及。
 
 `chat-subagent` 有一处不同：当实时 Host 设置授权了非空名单时，它的 standing guard 会拒绝 depth-0 上不带 `provider` 和 `model` 的 `subagent` 调用，所以没调过 `list_subagent_models` 的会话不能静默用继承来的路由派活。设置关闭、名单为空、或 Host 服务缺失/读不到时，「省略即继承」仍然成立。5 个编程 preset 保持官方的省略即继承：它们的派活说明只是要求点名，不点名不会被拒。
 
@@ -139,7 +139,7 @@
 
 ## 环境要求
 
-- DeepSeek Harness **`0.3.0-rc.2` 或更晚的 `0.3.0` 预发布运行时**——`engines.dsh` 下限是 `^0.3.0-rc.2`，rc.2 / rc.3 以及后续 0.3.0 预发布都能通过。本版本是声明式 preset bundle（0.1.7 之前的 `.agent-presets` 目录安装器已不存在）；它的 23 个依赖与 2 个 dsh peer 解析到 **`0.3.0-rc.2`**，真实兼容门在运行时 `0.3.0-rc.2` 下通过，8 个检查全绿。`0.3.0-rc.2` 宿主上的冷启动——7 个 preset 是否都出现在选择器里、各自工具表——仍待实测（`TODO.md`）。更旧的宿主——包括所有 0.2.1-rc 与 0.2.2-rc 宿主——会被兼容门整包跳过，请先把宿主升级到 `0.3.0-rc.2`。本版本只针对 **`0.3.0-rc.2`** 验证：旧宿主上 profile 会把这些精确 rc.2 依赖副本与旧宿主 core 混装，而本轮没有任何实跑覆盖这种组合——请以 rc.2 为目标。
+- DeepSeek Harness **`0.3.0-rc.2` 或更晚的 `0.3.0` 预发布运行时**——`engines.dsh` 下限是 `^0.3.0-rc.2`，rc.2 / rc.3 以及后续 0.3.0 预发布都能通过。本版本是声明式 preset bundle（0.1.7 之前的 `.agent-presets` 目录安装器已不存在）；它的 24 个依赖与 2 个 dsh peer 解析到 **`0.3.0-rc.2`**，真实兼容门在运行时 `0.3.0-rc.2` 下通过，8 个检查全绿。`0.3.0-rc.2` 宿主上的冷启动——7 个 preset 是否都出现在选择器里、各自工具表——仍待实测（`TODO.md`）。更旧的宿主——包括所有 0.2.1-rc 与 0.2.2-rc 宿主——会被兼容门整包跳过，请先把宿主升级到 `0.3.0-rc.2`。本版本只针对 **`0.3.0-rc.2`** 验证：旧宿主上 profile 会把这些精确 rc.2 依赖副本与旧宿主 core 混装，而本轮没有任何实跑覆盖这种组合——请以 rc.2 为目标。
 - 子 agent 模型选择这一项读取 Host 的实时 `subagentModelSelection` 服务，它由 `@deepseek-ai/dsh-tool-subagent/model-selection-settings` 行提供（随产品发布的 `dsh-base` + `dsh-web-app` 默认挂这一行）；缺它时显式选择被限制在父会话路由，而不是挂载失败。
 
 ## 安装

@@ -14,7 +14,7 @@
  * presets opt into both, and so does `chat-subagent` — its catalog then holds
  * two entries, one acting tool and one read-only lister, and `delegator.mjs`
  * decides its mask from the inherited names (delegator point 5). `chat-agent`
- * has no tool row at all.
+ * mounts no delegation row.
  *
  * The Host row is no longer a mount dependency on 0.2.2: the opt-in mounts
  * without `@deepseek-ai/dsh-tool-subagent/model-selection-settings` and limits
@@ -123,7 +123,7 @@ assert.match(
   'chat-subagent: the `delegation` group must be the row carrier',
 )
 
-// chat-agent: the zero-tool preset must not grow a delegation row.
+// chat-agent: the chat preset must not grow a delegation row.
 const chatAgent = read('chat-agent')
 assert.doesNotMatch(chatAgent, /^\s+- id: tool-subagent$/m, 'chat-agent mounts no delegation row')
 

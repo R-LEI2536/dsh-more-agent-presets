@@ -3,6 +3,40 @@
 Future work tracked here. Items are recorded as discovered; revisit and resolve
 or remove them once a decision lands.
 
+## 2026-12-15：`chat-agent` 对齐官方聊天模式（1.12.0）
+
+> 本节按证据类别标注：`[实跑]` 是本轮执行的安装、check 与 patch 解析；`[源码]` 是只读目标标签
+> `dsh-v0.3.0-rc.2` 的源码判断；`[未验证]` 需要真实 `0.3.0-rc.2` 宿主运行才能确认。
+> 本机 Node 为 24.18.0，低于目标 DSH 的 `^24.22.3 || >=26.13.1` 下限；本轮没有启动 DSH 宿主。
+
+- [x] **能力集对齐 `[源码]` + `[实跑]`。** `presets/chat-agent.patch.yml` 去掉 `no-tools` 行，挂上官方
+  `chat` preset 的 `latest-reminder`、`tool-web`（`fetch: true`、`searchTimeoutMs: 60000`）与既有的
+  `compaction-basic` / `command-compact` 组；唯一结构差异是 `model-persona.mjs` 取代
+  `@deepseek-ai/dsh-persona`，仍用 `complete: true` + `suppressRuntimeContext()` 让所选文案成为全部系统提示词。
+  用本地 `yaml@2.9.1` 解析出四行 plugin 列表 `model-persona` / `latest-reminder` /
+  `tool-web` / `compaction`。
+- [x] **DeepSeek 人设对齐 `[源码]` + `[实跑]`。** 目标标签
+  `packages/bundle/web-app/presets/chat.patch.yml` 的官方 persona 文本是
+  `该助手为DeepSeek，由深度求索公司创造。`。`presets/shared/model-personas.json` 把旧的
+  `deepseek-r1` / `deepseek-reasoner` 行替换为 `deepseek` 前缀行，文案逐字等于该官方文本；
+  `check-model-persona.mjs` 断言 `deepseek-v4.1-flash`、带 provider 前缀的 id、`deepseek-r1`、
+  `deepseek-r1-0528`、`deepseek-reasoner` 全部解析到同一文案，并断言未知模型仍落 `default`。
+- [x] **`no-tools` 退出默认组合 `[实跑]`。** `presets/chat-agent/no-tools.mjs` 与 `check-no-tools.mjs` 保留在
+  仓库和 `./presets/*` 导出里（供显式 opt-in 的 profile 使用），但 `chat-agent.patch.yml` 不再引用它；
+  `check-model-persona.mjs` 断言 patch 中不存在 `- id: no-tools`。旧的 zero-tool guard 因此不会拒绝
+  `web_search` / `web_fetch`。
+- [x] **新依赖与安装 `[实跑]`。** `package.json` 的 `dependencies` 从 23 个增加到 24 个，新增
+  `@deepseek-ai/dsh-latest-reminder: 0.3.0-rc.2`；`engines.dsh` 与两个 dsh peer 范围不变。
+  `pnpm install --store-dir=.pnpm-cache/v11 --config.minimumReleaseAge=0` 退出码 0，
+  `pnpm install --frozen-lockfile --store-dir=.pnpm-cache/v11 --config.minimumReleaseAge=0` 报 lockfile
+  已是最新；lockfile 在 `.gitignore` 中，不入 diff。
+- [x] **检查 `[实跑]`。** 8 个 `check-*.mjs` 全部通过；版本号 `1.11.0` → `1.12.0`，README/README.zh/CONTEXT
+  与 model-personas.md 同步到「官方聊天模式 + 按模型提示词」语义。
+- [ ] **运行期验证（待宿主升级到 `0.3.0-rc.2`）`[未验证]`。** 冷启动后确认 `chat-agent` 工具目录含
+  `web_search` / `web_fetch`（受 `ctx.web` provider ready 状态控制，不保证始终可见），每次用户输入后带日期/平台/
+  语言的 `latest-reminder` 出现，DeepSeek 模型请求的系统提示词逐字等于官方 persona 文本，`/compact` 与自动压缩
+  仍可用，且没有 `no-tools` 导致 web 调用被拒。当前 Node 24.18.0 不满足 DSH 0.3.0 运行时下限，需换 Node 后验证。
+
 ## 2026-12-15：升级到 DSH 0.3.0-rc.2（1.11.0）
 
 > 本节按证据类别标注：`[实跑]` 是本轮真实执行的安装、lockfile、check、patch 解析和兼容门实算；

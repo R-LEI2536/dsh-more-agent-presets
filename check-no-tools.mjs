@@ -1,6 +1,10 @@
 /**
  * Runnable check for `presets/chat-agent/no-tools.mjs`.
  *
+ * Keep this standalone plugin covered even though `chat-agent` no longer
+ * mounts it (1.12.0); the bundle still exports `./presets/*` for profiles that
+ * opt into a no-tool composition.
+ *
  *   node check-no-tools.mjs
  *
  * Both planes must be masked: the inherited surface by a restriction, and an

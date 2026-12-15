@@ -1,4 +1,9 @@
 /**
+ * NOTE (1.12.0): `chat-agent` no longer mounts this plugin. It now mirrors the
+ * official `chat` preset and exposes `web_search` / `web_fetch` through
+ * `tool-web`; this module stays available under the bundle's `./presets/*`
+ * export for profiles that explicitly opt into a no-tool composition.
+ *
  * chat-agent — hide every tool this preset's agents can reach.
  *
  * TWO calls, because the tool registry has two planes and only one of them is

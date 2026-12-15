@@ -1,7 +1,7 @@
 # Agent preset chat-subagent: one `@deepseek-ai/dsh-agent-preset` declaration,
 # derived from `presets/chat-agent.patch.yml`.
 #
-# The rule this preset exists to break: `chat-agent` can call nothing, this one
+# The rule this preset exists to break: `chat-agent` has no delegation, this one
 # can call ONE thing that starts work — `subagent`, the tool that creates a
 # subagent to carry the task out — plus the read-only `list_subagent_models` the
 # `modelDiscovery` option registers, which only reports the routes the session
