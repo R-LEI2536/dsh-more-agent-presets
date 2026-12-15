@@ -59,7 +59,7 @@ _Avoid_: 把 **Catalog mask** 当强制面、`restrict({ allow: [] })` 写在 pr
 _Avoid_: 工具池、`toolFilter`
 
 **Working directory context**:
-`@deepseek-ai/dsh-working-directory` 以 `required: true` 的 `working-directory:current` runtime context 提供会话的当前目录。0.2.1 起 `{{cwd}}` prompt 变量已不存在，preset 的 persona / section 文本里出现它会让 prompt 组装在请求前抛错；`session.header.cwd` 只是创建时的项目身份与权限根，会被 `working_directory({ cd })` 弄得过期——要读实时目录用 `ctx.get('workingDirectory').get(session)`。
+`@deepseek-ai/dsh-working-directory-context`（0.3.0 起从 `@deepseek-ai/dsh-working-directory` 拆出）以 `required: true` 的 `working-directory:current` runtime context 提供会话的当前目录；`ctx.workingDirectory` 服务（含 `ensure()` / `get(session)`）仍由 `@deepseek-ai/dsh-working-directory` 提供。0.2.1 起 `{{cwd}}` prompt 变量已不存在，preset 的 persona / section 文本里出现它会让 prompt 组装在请求前抛错；`session.header.cwd` 只是创建时的项目身份与权限根，会被 `working_directory({ cd })` 弄得过期——要读实时目录用 `ctx.get('workingDirectory').get(session)`。
 _Avoid_: `{{cwd}}`、把 `session.header.cwd` 当当前目录
 
 **Delegated child**:
@@ -69,17 +69,19 @@ _Avoid_: worker（内部叫法，不是产品术语）
 **Subagent model selection**:
 委派行 `@deepseek-ai/dsh-tool-subagent` 的模型选择开关，0.2.2-rc.1 起拆成两个键：`modelSelection`（顶层 Agent 可在派活时点名
 `provider`/`model`/`reasoning_effort`；默认 `false`）与 `modelDiscovery`（注册只读的 `list_subagent_models`；默认 `false`，同一
-tool scope 只允许一个 owner）。两者都省略就继承父会话模型。授权名单由 Host 的设置行
-`@deepseek-ai/dsh-tool-subagent/model-selection-settings` 提供；0.2.2-rc.1 起缺这一行**不再**让 preset 挂载失败，只是显式路由被
-限制在父会话那条（`list_subagent_models` 也回落到父路由）。0.2.2-rc.1 还删除了开关的 per-Agent 安装：派活工具与 lister 注册在
+tool scope 只允许一个 owner）。两者都省略就继承父会话模型。授权名单由 Host 的 `subagentModelSelection` 服务提供，声明
+`@deepseek-ai/dsh-tool-subagent/model-selection-settings` 是它的设置行；0.2.2-rc.1 起缺这一行**不再**让 preset 挂载失败，只是显式路由被
+限制在父会话那条（`list_subagent_models` 也回落到父路由）。0.3.0 起授权名单改为每次调用从实时服务读
+`allowedRoutes()`，不再有 `subagent/model-selection-policy` 投影或 Session 内的授权记录（旧 Session 记录的策略被忽略）；
+一次设置修改对运行中、已恢复和子 Session 的下一次派活都生效。0.2.2-rc.1 还删除了开关的 per-Agent 安装：派活工具与 lister 注册在
 **preset 的 standing 层**，每个 Agent 继承它们——所以 **Catalog mask** 必须用两个名字的 allow-list，强制面仍然只能是
 **Delegation guard**。本 bundle 的 5 个编程 preset 与
 `chat-subagent` 都开启；后者因此多一个只读的 `list_subagent_models`，**Delegator preset** 的不变量随之读作「只有一个能
-动手的工具」。`chat-subagent` 的 **Delegation guard** 另加一条保险：这份名单非空时，depth-0 的 `subagent` 调用必须点名
-`provider`+`model`，不点名会被拒；名单为空、开关关闭或策略读不到时仍走「省略即继承」（fail open）。
+动手的工具」。`chat-subagent` 的 **Delegation guard** 另加一条保险：实时服务授权了非空名单时，depth-0 的 `subagent` 调用必须点名
+`provider`+`model`，不点名会被拒；服务缺失、设置关闭、名单为空或读不到时仍走「省略即继承」（fail open）。
 落脚点由终端那一行报出：`<presetId>/subagent-route-log: subagent <id> route <provider>/<model>`（5 个编程 preset 挂
 `presets/shared/subagent-route-log.mjs`；`chat-subagent` 由自己的 `delegator` 打同一行）。
-_Avoid_: 子模型、子 agent 默认模型（都不指这组开关与它的授权名单）、把 `modelSelectionSettings` 当现行键名（0.2.2 已改名）
+_Avoid_: 子模型、子 agent 默认模型（都不指这组开关与它的授权名单）、把 `modelSelectionSettings` 当现行键名（0.2.2 已改名）、`subagentModelSelectionPolicy`（0.3.0 起已无此投影）
 
 **Preset switch**:
 Web 新会话先按默认 preset 建好，再通过 `agentPresets.select` → `recompose` 换到用户选的 preset：只重挂 agent 的 scope 父链，并**只发一次** `tools/change`。0.2.1 时代各 preset 的派活实例按**挂载顺序**处理这条事件，“装新 / 拆旧”的异步竞态会让 `list_subagent_models` 在旧注册还在时重名，导致会话两个派活工具全丢（1.7.5 实测）；0.2.2-rc.1 删除了 per-Agent 安装、改为每个 preset scope 只注册一次，按源码判断该竞态已不成立。因此 `chat-subagent` 的 `tool-subagent` 行仍留在 `cordis:group` 内（与 5 个编程 preset 同形，且 `check-subagent-model-selection.mjs` 钉死），但行位置已不再是缺陷绕法；宿主升级到 0.2.2-rc.3 后仍需实测一次切换。

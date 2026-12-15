@@ -157,17 +157,21 @@
  * delegate when no list exists — but it also means a model that never calls
  * `list_subagent_models` silently gets a child on the parent's route, which is
  * the behaviour this insurance exists to stop. The guard therefore refuses a
- * depth-0 `subagent` call that carries no route when the Session's durable
- * policy projection (`ROUTE_POLICY_KEY`) holds at least one authorized route.
- * Two properties keep it safe, and both matter more than the rule itself: it
- * adds NO registration, NO listener and NO `tools/change` notification — it only
- * reads the projection inside the guard that was already installed (point 6), so
- * none of the 1.7.3-1.7.6 mount-order/collision failure modes can return — and
- * it fails OPEN: a missing `sessionProjections` service, an unregistered key, or
- * a projection read that throws means "no list", so omission stays allowed and
- * the session degrades to the behaviour it had before this point. The rule is
- * scoped to depth 0 by construction: the child branch does not admit `subagent`
- * at all.
+ * depth-0 `subagent` call that carries no route when the Host's live
+ * `subagentModelSelection` setting authorizes at least one route. DSH 0.3.0
+ * replaced the Session projection with the live service: every call reads
+ * `ctx.subagentModelSelection.allowedRoutes()`, so a settings edit applies to
+ * the next delegation in every running, restored and child Session, and the
+ * old `subagentModelSelectionPolicy` projection is NOT read (recorded policies
+ * in old Sessions are ignored). Two properties keep it safe, and both matter
+ * more than the rule itself: it adds NO registration, NO listener and NO
+ * `tools/change` notification — it only reads the service inside the guard
+ * that was already installed (point 6), so none of the 1.7.3-1.7.6
+ * mount-order/collision failure modes can return — and it fails OPEN: a missing
+ * `subagentModelSelection` service, a disabled setting, or a read that throws
+ * means "no list", so omission stays allowed and the session degrades to the
+ * behaviour it had before this point. The rule is scoped to depth 0 by
+ * construction: the child branch does not admit `subagent` at all.
  *
  * `run_code` is the PTC mode presentation transport, not a capability: under
  * `ptc` a model-direct call may ONLY name it — every other name is collapsed and
@@ -222,17 +226,6 @@ export const DELEGATOR_TOOLS = [DELEGATOR_TOOL, ROUTE_LIST_TOOL]
 
 /** PTC mode's model-direct transport (`packages/core/tools/src/ptc.ts:30`). */
 export const RUN_CODE = 'run_code'
-
-/**
- * The projection key carrying a Session's authorized child routes
- * (`@deepseek-ai/dsh-tool-subagent` `src/model-selection-state.ts:36-51`). That
- * plugin registers the unit unconditionally and stores the exact route list once
- * one is recorded; `null` means NO list — the opt-in is off, the Host list is
- * empty, or a restored Session recorded no policy. The route insurance (point 8)
- * reads it from the calling agent's Session at call time: the guard must not
- * demand a named route from a Session that has none to name.
- */
-export const ROUTE_POLICY_KEY = 'subagentModelSelectionPolicy'
 
 /**
  * Whether a delegation call named an explicit route: `provider` and `model` both
@@ -348,7 +341,7 @@ export function normalizeConfig(config, warn) {
  */
 export function installGuard(tools, decide, warn) {
   if (typeof tools.guard !== 'function') {
-    // Declared floor is ^0.2.2-rc.1; a build without `guard()` must degrade
+    // Declared floor is ^0.3.0-rc.2; a build without `guard()` must degrade
     // loudly instead of failing the preset's mount (same rule as
     // `presets/chat-agent/no-tools.mjs`).
     warn('this DSH build has no tools.guard(); this preset cannot refuse a call it does not allow')
@@ -397,31 +390,29 @@ export function apply(ctx, config) {
   const delegatorAllowed = new Set(DELEGATOR_TOOLS)
 
   /**
-   * The authorized routes one calling agent's Session may name, or `undefined`
-   * when that Session has NO list (point 8): the opt-in is off, the Host list is
-   * empty, a restored Session recorded no policy, or this build serves no
-   * `sessionProjections`. Read per CALL, because the official plugin records the
-   * policy at install/creation time and a restore can end with none — a cached
-   * read taken when this row mounted would be wrong in both directions. This
-   * function is the whole of what the insurance adds to the call path: it
-   * registers nothing and notifies nothing.
-   * @param agent - the agent whose delegation call is being decided.
+   * The routes the Host's live `subagentModelSelection` setting currently
+   * authorizes, or `undefined` when no list exists (point 8): the setting is
+   * disabled, the Host list is empty, the service is not mounted, or the read
+   * throws. Read per CALL, because a settings edit applies to the next
+   * delegation in every running, restored and child Session — a cached read
+   * taken when this row mounted would go stale. This function is the whole of
+   * what the insurance adds to the call path: it registers nothing and
+   * notifies nothing.
    * @returns the route list, or nothing when omission must stay allowed.
    */
-  const routePolicyOf = (agent) => {
-    const projections = ctx.get('sessionProjections')
-    const session = agent?.session
-    if (projections === undefined || session === undefined) return undefined
-    let policy
+  const allowedRoutes = () => {
+    const selection = ctx.get('subagentModelSelection')
+    if (typeof selection?.allowedRoutes !== 'function') return undefined
+    let routes
     try {
-      policy = projections.stateOf(session, ROUTE_POLICY_KEY)
+      routes = selection.allowedRoutes()
     } catch (error) {
-      // Fail OPEN, never closed: an unreadable policy must leave the session able
-      // to delegate the way it could before this insurance existed.
-      warn(`reading the route policy of agent ${String(agent?.id)} failed: ${String(error)}`)
+      // Fail OPEN, never closed: an unreadable setting must leave the session
+      // able to delegate the way it could before this insurance existed.
+      warn(`reading the authorized subagent routes failed: ${String(error)}`)
       return undefined
     }
-    return Array.isArray(policy) && policy.length > 0 ? policy : undefined
+    return Array.isArray(routes) && routes.length > 0 ? routes : undefined
   }
 
   // ONE guard for the whole preset, on the standing scope (point 6): a guard is
@@ -436,9 +427,9 @@ export function apply(ctx, config) {
     }
     if (!delegatorAllowed.has(called)) return DELEGATOR_DENIAL
     // Point 8: with a list to choose from, the delegation names its route. The
-    // lister itself is never affected, and a Session without a list keeps the
-    // official omit-to-inherit path.
-    if (called !== DELEGATOR_TOOL || routePolicyOf(agent) === undefined) return undefined
+    // lister itself is never affected, and a Host setting that is off or
+    // unavailable keeps the official omit-to-inherit path.
+    if (called !== DELEGATOR_TOOL || allowedRoutes() === undefined) return undefined
     return namedRoute(exec?.arguments) ? undefined : ROUTE_REQUIRED_DENIAL
   }, warn)
 

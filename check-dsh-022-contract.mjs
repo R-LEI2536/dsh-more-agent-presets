@@ -1,5 +1,5 @@
 /**
- * Runnable offline check for the DSH 0.2.2 contract this bundle is built against.
+ * Runnable offline check for the DSH 0.3.0 contract this bundle is built against.
  *
  *   node check-dsh-022-contract.mjs
  *
@@ -7,7 +7,11 @@
  * (`persona`/`toolFilter` throw; `backgroundMode`/`enableRunInBackground` left
  * the schema) and removed one prompt variable; the 0.2.2 line renamed the
  * model-selection opt-in, retired a subpath export and moved the vendor set.
- * Only some of those removals
+ * The 0.3.0 line moves the bundle floor and every shipped dependency to
+ * `0.3.0-rc.2`, and its `tool-fs` row defaults `apply_patch` on; this bundle
+ * keeps its 0.2.2 tool table by setting `applyPatch: false` on all six
+ * `tool-fs` rows.
+ * Only some removals
  * fail loudly: `persona`/`toolFilter` throw in `apply()`, the retired subpath
  * fails at module resolution, and a removed prompt variable fails prompt
  * assembly — but a key that merely left the schema (`modelSelectionSettings`,
@@ -51,14 +55,19 @@
  *    does not have. The five coding presets' `tool-subagent-control` rows must
  *    also carry `interrupt: false`: the row's own default is `true`, while the
  *    shipped base and Web presets turned the tool off in 0.2.2-rc.3.
+ * 9. 0.3.0-rc.2's `tool-fs` row defaults `applyPatch` to the resolved `edit`
+ *    value, so an unset row exposes a new tool. This bundle keeps its previous
+ *    model-visible tool table by setting `applyPatch: false` on every `tool-fs`
+ *    row.
  *
- * Comments are excluded from 3 through 8 on purpose — the upgrade notes name
+ * Comments are excluded from 3 through 9 on purpose — the upgrade notes name
  * the removed key, subpath and variable in prose — while block scalars
  * (`text: |`, `prefix: >`, `section: |`, …) count as live text, because they are
  * rendered into the prompt verbatim.
  *
  * Not in `files`, so it never ships. Renamed from `check-dsh-021-contract.mjs`
- * in 1.9.0; rules 1-5 are the 0.2.1 rules the 0.2.2 line still enforces.
+ * in 1.9.0; rules 1-9 are the 0.2.1/0.2.2/0.3.0 rules the current line
+ * enforces.
  */
 
 import assert from 'node:assert/strict'
@@ -159,46 +168,47 @@ assert.ok(Array.isArray(patches) && patches.length > 0, 'package.json must decla
 // The bundle's own compatibility gate reads `engines.dsh` first and ignores the
 // DSH peers once it exists. An EXACT pin is fatal on a later runtime: the gate
 // tests `semver.satisfies(runtime, range, { includePrerelease: true })`, so
-// `0.2.2-rc.1` does not admit `0.2.2-rc.2` — and a bundle (`dsh.bundle`) is
+// `0.3.0-rc.2` does not admit `0.3.0-rc.3` — and a bundle (`dsh.bundle`) is
 // skipped WHOLE, so every preset would disappear instead of one disabled row.
-// The gate range is therefore `^0.2.2-rc.1`: it admits rc.1 and later 0.2.x
-// prereleases, and rejects `0.3.0-0`. Unlike 1.8.x it is not a corridor floor:
-// the two row-config keys this release uses (`modelSelection`,
-// `modelDiscovery`) do not exist on the 0.2.1 line, so an older host must skip
-// the bundle loudly instead of mounting seven broken presets.
+// The gate range is therefore `^0.3.0-rc.2`: it admits rc.2, rc.3 and the
+// later 0.3.0 prereleases, and rejects `0.4.0-0`. Unlike 1.8.x it is not a
+// corridor floor: the live `subagentModelSelection` service and the
+// `applyPatch` switch this release relies on did not exist on the 0.2.2 line,
+// so an older host must skip the bundle loudly instead of mounting seven
+// broken presets.
 assert.equal(
   manifest.engines?.dsh,
-  '^0.2.2-rc.1',
-  'engines.dsh must admit the 0.2.2-rc.* line, not pin one runtime',
+  '^0.3.0-rc.2',
+  'engines.dsh must admit the 0.3.0-rc.* line, not pin one runtime',
 )
 assert.doesNotMatch(manifest.engines?.dsh ?? '', /^\d/, 'engines.dsh must not be an exact version')
-// The versions the bundle SHIPS stay EXACT `0.2.2-rc.3` — the runtime this
+// The versions the bundle SHIPS stay EXACT `0.3.0-rc.2` — the runtime this
 // release targets. A range here let pnpm resolve host copies into a profile
 // while another host ran, and the profile copy shadowed the host's (1.8.3);
 // exact versions keep one install on one runtime. Nothing in the manifest may
-// stay on the 0.2.1-rc line.
+// stay on an older line.
 for (const field of ['dependencies', 'peerDependencies']) {
   for (const [name, range] of Object.entries(manifest[field] ?? {})) {
     if (!name.startsWith('@deepseek-ai/dsh-')) continue
-    assert.equal(range, '0.2.2-rc.3', `${name} (${field}) must pin 0.2.2-rc.3, got ${range}`)
+    assert.equal(range, '0.3.0-rc.2', `${name} (${field}) must pin 0.3.0-rc.2, got ${range}`)
   }
 }
 assert.ok(
-  !JSON.stringify(manifest).includes('0.2.1-rc'),
-  'no manifest range may stay on the 0.2.1-rc line',
+  !/0\.2\.[12]-rc|0\.2\.\d/.test(JSON.stringify(manifest)),
+  'no manifest range may stay on the 0.2.x line',
 )
-// The 0.2.2 vendor set is cordis 4.1.0 and cordis-plugin-loader 1.1.0. A tilde
-// on the 0.2.1 line (`~4.0.5` / `~1.0.6`) excludes both, so the peer ranges must
+// The 0.3.0 vendor set is cordis 4.2.0 and cordis-plugin-loader 1.2.0. A tilde
+// on the 0.2.x line (`~4.0.5` / `~1.0.6`) excludes both, so the peer ranges must
 // be caret-or-wider; they do not enter the compatibility gate.
 assert.equal(
   manifest.peerDependencies?.['@deepseek-ai/cordis'],
   '^4.0.5',
-  '@deepseek-ai/cordis must cover the 0.2.2 vendor set (4.1.0), not cap below it',
+  '@deepseek-ai/cordis must cover the 0.3.0 vendor set (4.2.0), not cap below it',
 )
 assert.equal(
   manifest.peerDependencies?.['@deepseek-ai/cordis-plugin-loader'],
   '^1.0.6',
-  '@deepseek-ai/cordis-plugin-loader must cover the 0.2.2 vendor set (1.1.0), not cap below it',
+  '@deepseek-ai/cordis-plugin-loader must cover the 0.3.0 vendor set (1.2.0), not cap below it',
 )
 
 for (const spec of patches) {
@@ -234,6 +244,15 @@ for (const spec of patches) {
         `${label}: row \`${row.id}\` must set \`config.interrupt: false\`, the 0.2.2-rc.3 shipped default (the row's own default is true)`,
       )
     }
+  }
+
+  for (const row of rows(text)) {
+    if (row.id !== 'tool-fs') continue
+    assert.match(
+      row.lines.join('\n'),
+      /^\s+applyPatch:\s*false\s*$/m,
+      `${label}: row \`tool-fs\` must set \`config.applyPatch: false\`; 0.3.0 defaults it to the resolved edit value and would add the apply_patch tool`,
+    )
   }
 
   // 6 + 7: the retired opt-in key and the retired subpath export.

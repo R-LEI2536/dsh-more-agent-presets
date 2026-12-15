@@ -61,7 +61,6 @@ import {
   normalizeConfig,
   personaText,
   ROUTE_LIST_TOOL,
-  ROUTE_POLICY_KEY,
   RUN_CODE,
 } from './presets/chat-subagent/delegator.mjs'
 
@@ -147,7 +146,7 @@ function fakeSystemPrompt() {
  * returns undefined. A fake that answered `get('logger')` made a plugin logging
  * through it pass this check while printing nothing in a real session.
  */
-function fakeHost({ liveAgents = [], presetOf = () => undefined, noGuard = false, noPresets = false, routePolicy } = {}) {
+function fakeHost({ liveAgents = [], presetOf = () => undefined, noGuard = false, noPresets = false, allowedRoutes } = {}) {
   const handlers = new Map()
   const warnings = []
   const infos = []
@@ -161,15 +160,14 @@ function fakeHost({ liveAgents = [], presetOf = () => undefined, noGuard = false
     get(name) {
       if (name === 'agents') return { list: () => liveAgents }
       if (name === 'agentPresets') return noPresets ? undefined : { composedPreset: agentCtx => presetOf(agentCtx) }
-      // The route policy `@deepseek-ai/dsh-tool-subagent` registers (0.2.2 registers
-      // the projection unconditionally, modelSelection or not). `undefined`
-      // here means this build mounts no such projection at all; a stated value —
-      // including `null`, or a function that throws — models a registered unit.
-      if (name === 'sessionProjections' && routePolicy !== undefined) {
+      // The Host's live `subagentModelSelection` service (DSH 0.3.0). An
+      // `undefined` option means this build mounts no service; a stated value —
+      // including `null`, `[]`, a function returning `undefined`, or a function
+      // that throws — models a mounted service whose `allowedRoutes()` returns
+      // that value.
+      if (name === 'subagentModelSelection' && allowedRoutes !== undefined) {
         return {
-          stateOf: (_session, key) => key !== ROUTE_POLICY_KEY
-            ? undefined
-            : typeof routePolicy === 'function' ? routePolicy() : routePolicy,
+          allowedRoutes: () => typeof allowedRoutes === 'function' ? allowedRoutes() : allowedRoutes,
         }
       }
       return undefined
@@ -335,11 +333,11 @@ assert.deepEqual(configWarnings.slice(-1), ['`delegationNote` is blank: the ship
   assert.equal(guard({ agent: top }), undefined)
 }
 
-// ── the route insurance: a Session WITH a list must name its route ───────────
+// ── the route insurance: a Host WITH an authorized list must name its route ──
 
 {
   const routes = [{ provider: 'daseinai', model: 'gpt-6-luna' }]
-  const host = fakeHost({ routePolicy: routes })
+  const host = fakeHost({ allowedRoutes: routes })
   apply(host.ctx, CONFIG)
   const guard = host.seen.guards[0]
   const top = fakeAgent({ id: 'top' })
@@ -376,23 +374,23 @@ assert.deepEqual(configWarnings.slice(-1), ['`delegationNote` is blank: the ship
   assert.deepEqual(host.warnings, [])
 }
 
-// The insurance is FAIL-OPEN. Without a list — the opt-in off, an empty Host
-// setting, a restored Session that recorded no policy, or a build with no
-// projection service — omission is the only way to delegate and must stay
-// allowed; a failed read must never break the call or the mount.
+// The insurance is FAIL-OPEN. Without a list — the live Host setting off, an
+// empty list, no mounted service, or a build with no service at all — omission
+// is the only way to delegate and must stay allowed; a failed read must never
+// break the call or the mount.
 {
   const top = fakeAgent({ id: 'top' })
   const unnamed = { name: DELEGATOR_TOOL, agent: top, arguments: { description: 'd', prompt: 'p' } }
-  for (const routePolicy of [undefined, null, []]) {
-    const host = fakeHost(routePolicy === undefined ? {} : { routePolicy })
+  for (const routes of [undefined, null, [], () => undefined]) {
+    const host = fakeHost(routes === undefined ? {} : { allowedRoutes: routes })
     apply(host.ctx, CONFIG)
-    assert.equal(host.seen.guards[0](unnamed), undefined, `omission stays allowed for ${JSON.stringify(routePolicy)}`)
+    assert.equal(host.seen.guards[0](unnamed), undefined, `omission stays allowed for ${String(routes)}`)
     assert.deepEqual(host.warnings, [])
   }
-  const throwing = fakeHost({ routePolicy: () => { throw new Error('no cell') } })
+  const throwing = fakeHost({ allowedRoutes: () => { throw new Error('no cell') } })
   apply(throwing.ctx, CONFIG)
   assert.equal(throwing.seen.guards[0](unnamed), undefined)
-  assert.ok(throwing.warnings.some(m => m.includes('route policy')), 'a failed policy read is reported')
+  assert.ok(throwing.warnings.some(m => m.includes('authorized subagent routes')), 'a failed setting read is reported')
 }
 
 // ── the per-agent persona ────────────────────────────────────────────────────

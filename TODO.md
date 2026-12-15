@@ -3,6 +3,67 @@
 Future work tracked here. Items are recorded as discovered; revisit and resolve
 or remove them once a decision lands.
 
+## 2026-12-15：升级到 DSH 0.3.0-rc.2（1.11.0）
+
+> 本节按证据类别标注：`[实跑]` 是本轮真实执行的安装、lockfile、check、patch 解析和兼容门实算；
+> `[源码]` 是只读目标标签 `dsh-v0.3.0-rc.2` 的源码判断；`[未验证]` 需要真实 `0.3.0-rc.2` 宿主运行才能确认。
+> 本机 Node 为 24.18.0，低于目标 DSH 的 `^24.22.3 || >=26.13.1` 下限；本轮没有启动 DSH 宿主。
+
+- [x] **版本声明 `[实跑]`。** 23 个 `dependencies` 与 2 个 dsh `peerDependencies` 从精确 `0.2.2-rc.3` 抬到精确
+  `0.3.0-rc.2`；`engines.dsh` 从 `^0.2.2-rc.1` 抬到 `^0.3.0-rc.2`；包版本 `1.10.0` → `1.11.0`。
+  vendor peer `@deepseek-ai/cordis ^4.0.5` / `cordis-plugin-loader ^1.0.6` 不变（目标 vendor 是 4.2.0 / 1.2.0，仍在范围内）。
+- [x] **bundle 依赖形态决策：继续用 `dependencies` 精确钉。** 没有改成 `peerDependencies` + `devDependencies`：
+  本仓库自 1.8.3 起把 23 个条目当作 bundle 随包发到 profile 的副本，精确钉防止 profile 副本遮蔽宿主（见 1.10.0 条目）；
+  本次只换版本号，不改变装载形态。
+- [x] **`chat-subagent` 路由保险改读实时服务 `[源码]` + `[实跑]`。** 对照目标标签
+  `packages/subagent/tool-subagent/src/model-selection-settings.ts`（`subagentModelSelection` 服务，`allowedRoutes()`
+  每次调用采样实时设置，禁用时返回 `undefined`，启用但空/畸形时抛错）与
+  `packages/subagent/tool-subagent/README.md`（0.3.0 的 Session 不再记录授权，旧的
+  `subagent/model-selection-policy` 事件被忽略）。`presets/chat-subagent/delegator.mjs` 删除 `ROUTE_POLICY_KEY` 与
+  `sessionProjections.stateOf` 读取，改为 `ctx.get('subagentModelSelection')?.allowedRoutes()`；服务缺失、设置关闭、
+  名单为空、读取抛错时 fail-open，非空名单仍要求 depth-0 的 `subagent` 调用点名 `provider` + `model`。
+  `check-delegator.mjs` 夹具从 `sessionProjections` 改为 `subagentModelSelection`，覆盖缺失服务、`null`、`[]`、
+  `undefined` 与抛错。[实跑] `node check-delegator.mjs` 通过。
+- [x] **`apply_patch` 决策：6 个 preset 的 `tool-fs` 行加 `config: { applyPatch: false }` `[实跑]`。**
+  目标标签 `packages/fs/tool-fs/src/index.ts` 的 `resolveConfig` 默认 `applyPatch = edit`；不加开关会在
+  `codex-coding-agent` / `iflow-coding-agent` / `iflow-cre-agent` / `pair-coding-agent` / `qwencode-coding-agent` /
+  `chat-subagent` 多出一个模型可见工具。本版保持原工具表与提示词不变；`check-dsh-022-contract.mjs` 规则 9 钉住这一行。
+- [x] **PTC 默认模式决策：不覆盖宿主默认。** `workflow-ptc` 没有 `executionMode` 键；该键属于 base 组合的
+  `ptc-runtime-node` 行（`packages/bundle/base/cordis.patch.yml:428`、`packages/ptc-runtime/ptc-runtime-node/src/config.ts`），
+  本 bundle 不拥有该行，因此没有在各 preset 里硬写 `executionMode: per-call`。0.2.2-rc.5 起默认的
+  `persistent-in-memory` + scoped REPL 与显式 `inspect()` 是宿主的模型可见行为变化；本仓库的 preset 提示词与 guard
+  不读取 PTC 完成值，`[未验证]` 待在 `0.3.0-rc.2` 宿主上跑一遍 workflow / ralph 冒烟。
+- [x] **§3 废弃/改名 API 核对 `[实跑]`。** 对 `presets/`、`index.mjs` 与根 check 脚本做词表 grep：
+  `subagentModelSelectionPolicy`、`subagentModelSelectionProjectionDefinition`、`SubagentModelSelectionSettings`、
+  `ROUTE_POLICY_KEY`、`tool-executor-native`、`tool-executor-ptc`、`setExecutor`、`createRunCodeTool`、
+  `modelSelectionSettings`（live 配置）、`client-ui-primitives` / `client-ui-slots`（本仓库无 client 代码面）
+  在可发布的 live 配置与代码里 0 命中；仅 2 处注释提到旧词（`presets/chat-subagent.patch.yml` 的旧键沿革、
+  `presets/chat-subagent/delegator.mjs` 明确写「旧投影不读取），不计为命中。
+- [x] **安装与 lockfile `[实跑]`。** 在 worktree 里用
+  `pnpm install --store-dir=.pnpm-cache/v11 --config.minimumReleaseAge=0` 退出码 0；23 个 `dependencies` 与 2 个 dsh peer
+  全部解析到 `0.3.0-rc.2`，重生成的 lockfile 里 870 行提到 `0.3.0-rc.2`、0 行提到 `0.2.2-rc.3`。
+  `pnpm-lock.yaml` 与 `pnpm-workspace.yaml` 在 `.gitignore` 里、从未入库（`git ls-files` 两者均为空），只做本地验证、不入 diff。
+- [x] **兼容门实算 `[实跑]`。** 用目标标签的 `@deepseek-ai/dsh-app-boot@0.3.0-rc.2`（装在 worktree 的 `.scratch/gate`，
+  未装进宿主）借真实 `evaluatePluginCompatibility`，运行时 `0.3.0-rc.2`：本清单 PASS；3 个对照组全部被拒——
+  ① `engines.dsh` 精确 `0.2.2-rc.3` ② 无 engines、peer 精确 `0.2.2-rc.3` ③ `engines.dsh` 精确 `0.3.0-rc.2` 在
+  `0.2.2-rc.3` 运行时。输出 `compat-gate: ok`。
+- [x] **检查与 patch 解析 `[实跑]`。** 8 个 `check-*.mjs` 全部通过；8 个 patch 用宿主自带 `yaml` 解析（`!!js` 作为自定义 tag）
+  0 error；`verify-all.mjs` 输出 `verify-all: ok`。
+- [x] **文档证据台账。** 本节的 `[实跑]`/`[源码]`/`[未验证]` 与 CHANGELOG 1.11.0 对齐；README / README.zh / CONTEXT
+  记录新的 `^0.3.0-rc.2` 下限、实时 `subagentModelSelection` 读取与工作目录上下文换包；没有把「依赖解析成功 / 用目标 rc
+  字符串算过门禁」写成「已在目标 rc 运行通过」。
+- [ ] **运行期验证（待宿主升级到 `0.3.0-rc.2`）`[未验证]`。** 冷启动后确认 7 个 preset 出现在选择器且无
+  `disabling profile plugin row …`；`chat-subagent` 顶层目录仍是 `subagent` + `list_subagent_models`；6 个 preset 的
+  `tool-fs` 行不出现 `apply_patch`；设置页修改子模型授权名单后，下一次 depth-0 派活立即按新名单校验（旧 Session 也一样）；
+  工作目录上下文行 `Current working directory:` 仍在模型请求里；system prompt 的空 shadow 章节和 `complete: true`
+  仍按新语义生效；PTC 的 scoped REPL / 显式 `inspect()` 行为在 workflow 与 ralph 上实测一次。
+- [ ] **宿主升级前提（部署顺序）。** 在 dsh 会话外执行 `npm install -g @deepseek-ai/dsh@0.3.0-rc.2`（Node 需
+  `^24.22.3 || >=26.13.1`）并重启 profile；所有 0.2.x 宿主会被 `^0.3.0-rc.2` 兼容门整包跳过。0.3.0 把 SQLite 存储拆成
+  `session-persistence-sqlite` / `session-query-sqlite`，切换前备份会话库。
+- **教训（本仓库没有 `LESSONS.md`，记在这里）：** pnpm 11 默认 `minimumReleaseAge` 会隔离刚发布的 rc，安装要带
+  `--config.minimumReleaseAge=0` 并显式给可写 store；兼容门可以直接把目标版本的 `app-boot` 装到 `.scratch` 再借真实
+  `evaluatePluginCompatibility`，不必借已安装宿主的旧副本。
+
 ## 2026-11-14：升级到 DSH 0.2.2-rc.3（1.10.0）
 
 > 本节分两类：**实跑项**（安装/lockfile、兼容门实算、8 个 check、8 个 patch 解析）是本轮真实执行的结果；
@@ -200,6 +261,7 @@ or remove them once a decision lands.
   preset 至今仍是如此：要让它们也「每次派活必须点名」，得逐个 preset 改派活段落的提示词——那是另一个决定，先看
   实际使用情况。`chat-subagent` 已不再只靠提示词：1.8.0 起 standing guard 在 depth 0 直接拒绝不带 `provider`+`model`
   的 `subagent` 调用（仅当会话的 `subagentModelSelectionPolicy` 投影里确实有授权路由；读不到策略时 fail open）。
+  **1.11.0（DSH 0.3.0-rc.2）起改为读取实时 `subagentModelSelection` 服务，投影已删除；见顶部 2026-12-15 节。**
 - **已确认的上游缺陷：切换 preset 时，新 preset 的 per-Agent 安装可能跑在旧 preset 的拆除之前。**
   2026-10-17 在 dev_web（DSH 检出，1.7.4→1.7.5 实测）用临时 `info` 诊断（打印每个 agent 的 preset 及其目录里
   `subagent`/`list_subagent_models` 是否可解析，测完已删）定案：
