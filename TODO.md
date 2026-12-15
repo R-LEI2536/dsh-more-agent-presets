@@ -3,6 +3,32 @@
 Future work tracked here. Items are recorded as discovered; revisit and resolve
 or remove them once a decision lands.
 
+## 2026-12-15：删除 `chat-subagent` preset（1.13.0）
+
+> 本节按证据类别标注：`[实跑]` 是本轮执行的删除、check 与 patch 解析；`[未验证]` 需要真实
+> `0.3.0-rc.2` 宿主运行才能确认。本机 Node 为 24.18.0，低于目标 DSH 的
+> `^24.22.3 || >=26.13.1` 下限；本轮没有启动 DSH 宿主。
+
+- [x] **删除 preset 与专属资产 `[实跑]`。** 删除 `presets/chat-subagent.patch.yml`、`presets/chat-subagent/`
+  （`delegator.mjs` + `delegation-note.md`）和专属的 `check-delegator.mjs`；`package.json` 的
+  `dsh.bundle.patch` 去掉该声明。需要派活的用户改用 5 个编程 preset。
+- [x] **保留并收缩共享代码 `[实跑]`。** `presets/shared/subagent-route-log.mjs` 仍被 5 个编程 preset 使用，
+  `check-subagent-route-log.mjs` 只保留共享 route-log 的断言；`check-subagent-model-selection.mjs` 只校验
+  5 个编程 preset 的模型选择开关，仍断言 `chat-agent` 不带派活行。`check-dsh-022-contract.mjs` 的
+  `tool-fs` 行数说明从 6 行改为 5 行，preset 数量说明从 7 个改为 6 个。
+- [x] **文档清理 `[实跑]`。** 两份 README 删除 `chat-subagent` 小节，声明/工具层/检查数字从 8 改为 7、
+  preset 数量从 7 改为 6；`CONTEXT.md` 删除 **Catalog mask** / **Delegator preset** /
+  **Delegation contract** / **Delegation guard** / **Subagent tool list** / **Delegated child** 词条并收缩
+  **Subagent model selection**；`presets/shared/model-personas.md` 与相关模块注释只说 `chat-agent`。
+  `TODO.md` 删除已失效的 `chat-subagent` 后续规划；历史 `CHANGELOG.md` 与旧 TODO 记录不改写。
+- [x] **依赖与检查 `[实跑]`。** 依赖审计确认 24 个 `dependencies` 仍全部被剩余 preset/插件引用，无依赖删除；
+  7 个 `check-*.mjs` 全部通过；`chat-agent.patch.yml` 仍解析为四行 plugin 列表
+  `model-persona` / `latest-reminder` / `tool-web` / `compaction`。
+- [ ] **运行期验证（待宿主升级到 `0.3.0-rc.2`）`[未验证]`。** 冷启动后 preset 选择器只剩 6 个 preset，
+  不再出现 `chat-subagent` 或它的 disabled/missing row；5 个编程 preset 的 `subagent` /
+  `list_subagent_models` 与 route-log 行仍正常；`chat-agent` 仍只有 web 工具。当前 Node 24.18.0 不满足
+  DSH 0.3.0 运行时下限，需换 Node 后验证。
+
 ## 2026-12-15：`chat-agent` 对齐官方聊天模式（1.12.0）
 
 > 本节按证据类别标注：`[实跑]` 是本轮执行的安装、check 与 patch 解析；`[源码]` 是只读目标标签
@@ -226,113 +252,6 @@ or remove them once a decision lands.
   见 `packages/session/session-projection-cache/src/index.ts:345-375`）。实测该子会话的投影缓存文件
   （`~/.dsh/storages/session_projcache/sessions/<child>.json`）仍然完整：title、turnOutline、
   sessionStats、modelSelection 都在，只丢了一次中间写。
-
-## `chat-subagent` preset
-
-- **让 delegated child 可写、可跑命令（当前刻意只读）。** 默认 `subagentTools` 只有
-  `read`/`glob`/`grep`/`read_image`/`list_directory`/`todo_write`/`job_list`，所以子 agent 不能跑
-  命令、不能跑测试、不能改文件。放开要同时做三件事，缺一不可：
-  - 在 `presets/chat-subagent.patch.yml` 里挂上工具行：`tool-bash`（win32 上是 `tool-pwsh`）；
-    `write`/`edit` 已经随 `tool-fs` 的 `read` 一起注册，行本身不用改；
-  - 把名字加进 `delegator` 行的 `config.subagentTools` —— 这份名单就是 guard 给子 agent 的白名单；没有任何行注册的名字
-    只是不在目录里，不会像旧实现那样触发降级或警告。真正决定"能不能用"的是**挂没挂那一行**；
-  - 改 `presets/chat-subagent/delegation-note.md`（顶层会话系统提示词里那一段；`delegator` 行也可以用
-    `config.delegationNote` 覆盖它）：它现在写着"子 agent 只读、不能改任何东西、不能跑命令"。不改这一句，
-    顶层会以为活干不了而把请求推掉，尽管子 agent 已经能写能跑（README 的覆盖说明里也提了这一条）。
-  - 一并要决定的事：子 agent 的审批策略固定为 `never`、沙箱随父会话，因此"可写"意味着它能在父会话
-    的沙箱范围内改文件，而任何需要审批的操作会被自动拒绝。想要更细的 per-child 权限，得先有 DSH 侧
-    的表达。`job_list` 已经在默认名单里，放开后立刻可用。
-
-## 计划中：`chat-subagent-durable`（fork 自 `chat-subagent`）
-
-- **决定（2026-10-18）：另开一个 preset 实现「可续 / 可后台的派活」，不动 `chat-subagent`。今天只记这里，不动实现。**
-  开发走独立 git 分支（名待定，暂拟 `feat/chat-subagent-durable`），`main` 上先只留这份 TODO。
-  两边互斥的根因是那条核心规则：`chat-subagent` 顶层目录刻意只有 `subagent` + `list_subagent_models`
-  （`presets/chat-subagent/delegator.mjs` 的 `DELEGATOR_TOOLS`），而「续」要 `send_message`、
-  「收后台结果」要 `job_output`。
-- **2026-10-20 → 2026-10-24 更新（1.8.1 放行，1.8.2 收回）：`chat-subagent` 顶层曾放行 Team 版
-  `list_agents` / `send_message`，现在 9 个 Team 工具一律拒绝。** 实测（session `0c308ac9` turn 8）放行这两个
-  名字只教会模型把 `subagent` 当成可轮询的队友：8 次 `wait_agent` 被拒、7 次 `list_agents` 只列出自己、2 次给
-  自己发消息、同一任务重复派出 3 个 child。它们来自 `@deepseek-ai/dsh-experimental-agent-team-profile`，只列/发
-  Team 成员；`subagent` 派出的子 agent 不是 Team 成员，列不到也发不进（实测 `active teammate … not found`）。
-  真正的“续聊自己派出的子 agent”仍需要 control 工具（`@deepseek-ai/dsh-tool-subagent-control` 的
-  `agent_id` 版），且在挂了 agent-team bundle 的 profile 上还要先解决同名遮蔽——所以 durable 仍按本节另开
-  preset，与 1.8.1 无关。
-- **为什么现在派出去的子 agent 全是一次性**（现状说明，免得明天重查）：`backgroundMode: one-shot` +
-  `enableRunInBackground: false` + `provider: spawn`（`inheritsParentContext = false`，每次都是全新 child、
-  看不见本会话）三者叠加。`spawn` **本身具备** `prepareContinuable`
-  （`subagent-spawn-in-process/src/index.ts:61`），所以拦住「可续」的不是 provider 能力，是配置加目录。
-  详见 `presets/chat-subagent.patch.yml:61-70` 的 header。
-- **开工清单（缺一不可）**：
-  1. 新建 `presets/chat-subagent-durable.patch.yml`：自 `chat-subagent.patch.yml` 复制，改
-     `id`/`order`/`name`/`description`。两条硬约束照抄：委派行必须仍包在 `cordis:group` 里（1.7.6 的撞名绕法，
-     行位置由 `check-subagent-model-selection.mjs` 钉死），`modelSelection: true` + `modelDiscovery: true` 保持。
-  2. 挂上 `@deepseek-ai/dsh-tool-subagent-control`（注册 `send_message` + `list_agents`，见其
-     `src/index.ts:29`、`list-agents.ts:87`）。先确认它在 web profile 下的挂法，以及是否必须与
-     `tool-subagent` 同处一个 group。
-  3. 委派行改成 `backgroundMode: continuable` + `enableRunInBackground: true`；同时定 `maxDepth`，
-     以及「子 agent 续跑多久算跑完」。
-  4. 顶层白名单要放行新增名字：`delegator.mjs` 把 `presetId: chat-subagent` 和目录白名单都写死了，
-     要么参数化、要么另存一份插件文件（倾向前者，避免两份 guard 漂移）。
-  5. 新的派活段落（`delegation-note.md` 或行内 `config.delegationNote`）：写明「可后台起手、追活用
-     `send_message`、收结果用 `job_output`」。现有那份写的是「派一次、等报告」，不能直接复用。
-- **风险 / 开工先验证**：
-  - `tool-subagent` 只在 `backgroundEnabled && continuable` 时注册一段英文 system-prompt
-    （`tool-subagent/src/index.ts:594-604`），顶层会多出一段，确认与声明式提示词不冲突。
-  - `continuable` 子 agent 是**持久 session**（有 session 记录，落在 `~/.dsh/storages`），要定清理由谁负责
-    （上游有 `drainContinuableChildren` / release 面）；别让聊天会话攒出一堆收不回来的子会话。
-  - 后台起 = 顶层要轮询 / 收集，token 和提示词成本都上升。**先实测再决定是否随 release 发布**，不要先动版本号。
-  - 它会是第 7 个开模型选择开关的 preset：切换顺序 / 名次假设要重测，`check-*.mjs` 要覆盖它。
-- **未定项**：preset id（暂用 `chat-subagent-durable`）、`order` 序号、中文显示名、是否两个 preset 并存给用户选。
-
-## 子 agent 模型选择（6 个 preset）
-
-> **2026-11-05 更新（0.2.2-rc.1）：** 下面 1.7.3–1.7.6 的 per-Agent 竞态在 0.2.2-rc.1 已失去触发条件
-> （per-Agent 安装路径删除，`list_subagent_models` 每个 preset scope 只注册一次），`allow: []` 的目录 mask
-> 也随之改为两个名字的 allow-list。保留作历史记录，宿主升级后实测一次切换即可关闭本节。
-
-- **模型很少点名不等于开关坏了。** 省略 `provider`/`model`/`reasoning_effort` 就是官方默认（继承父会话），5 个编程
-  preset 至今仍是如此：要让它们也「每次派活必须点名」，得逐个 preset 改派活段落的提示词——那是另一个决定，先看
-  实际使用情况。`chat-subagent` 已不再只靠提示词：1.8.0 起 standing guard 在 depth 0 直接拒绝不带 `provider`+`model`
-  的 `subagent` 调用（仅当会话的 `subagentModelSelectionPolicy` 投影里确实有授权路由；读不到策略时 fail open）。
-  **1.11.0（DSH 0.3.0-rc.2）起改为读取实时 `subagentModelSelection` 服务，投影已删除；见顶部 2026-12-15 节。**
-- **已确认的上游缺陷：切换 preset 时，新 preset 的 per-Agent 安装可能跑在旧 preset 的拆除之前。**
-  2026-10-17 在 dev_web（DSH 检出，1.7.4→1.7.5 实测）用临时 `info` 诊断（打印每个 agent 的 preset 及其目录里
-  `subagent`/`list_subagent_models` 是否可解析，测完已删）定案：
-  - 触发条件是**给活着的会话切换 preset**：新 web 会话先以默认 `standard` 组合创建，随后才切到用户选的 preset
-    （日志里同一个 agent id 从 `preset=standard` 变成 `preset=<目标>`）。
-  - 开了 `modelSelectionSettings` 的 preset 会把 `list_subagent_models`（**全局名**）注册进**每个 agent 自己的 scope**。
-  - 切换时若"新安装"排在"旧拆除"之前，就撞名：`[E] scope Error: tool "list_subagent_models" is already registered in
-    this scope`（`registerListSubagentModels` `list-models.ts:87` ← `install` ← `agent.ctx.inject` 回调
-    `tool-subagent/src/index.ts:676`）；`install()` 在 `mount()` 之前中止，随后旧 fiber 拆完，把该 scope 里剩下的也一并
-    带走 → 会话里 `subagent`、`list_subagent_models` 全无。
-  - 失败会被记住：`scopedInstalls`（`WeakMap<Agent, fiber>`）在 `inject` 返回后立刻登记，即使那次安装已经抛错，之后的
-    `tools/change` 也不会重试（`installScoped` 命中 `existing !== undefined` 就直接返回），所以一次撞名 = 该 agent 永久没有派活工具。
-  - 同轮实测对照（差别只在 dispatch 里的先后）：
-    - `standard → pair-coding-agent`：`subagent=false lister=true` → `lister=false`（旧拆除完）→ `lister=true` →
-      `subagent=true` ✅
-    - `standard → iflow-coding-agent`：同样 ✅，且成功派出子 agent
-    - `standard → chat-subagent`：`subagent=true lister=true` → `[E]` → 旧拆除 → `subagent=false lister=false` ❌
-  - **为什么只有 chat-subagent 每次都输：已定案（2026-10-18 实测）。** 判别项是**行的位置**，不是 `delegator` 行（临时删掉
-    `delegator` 后仍丢）。切换时各 preset 的 `tool-subagent` 实例按**挂载顺序**收到同一个 `tools/change`；`chat-subagent`
-    的委派行原来是**顶层行**，而顶层行比 `cordis:group` 的子行挂得早，于是它的监听器排第 2，比 `standard`（第 3）还早——
-    “装”先于“删”，必撞。实测名次：`chat-subagent` 2、`standard` 3、`ptc` 4、`cordis` 5、codex 6、iflow 7、iflow-cre 8、
-    pair 9、qwencode 10；判据是“incoming 名次 < outgoing 名次则坏”。
-  - **这不是本插件的缺陷：纯 DSH 自带 preset 也坏。** 实测 `cordis → standard`、`cordis → ptc`、`pair-coding-agent →
-    standard` 都丢工具，报同样的 duplicate 错。
-  - **1.7.6 的绕法（已实测）：** 把 `tool-subagent` 行包进 `cordis:group`（与 coding preset 同形），名次从 2 移到最后一个；
-    `standard → chat-subagent`、`ptc → chat-subagent` 都变成保留，切换后 schema 仍带 `provider`/`model`/`reasoning_effort`，
-    preset 不 broken。代价：反向切换（空白会话改选到更早名次的 preset，如 `chat-subagent → standard`）会丢**目标** preset
-    的工具，开新会话即可。行位置由 `check-subagent-model-selection.mjs` 钉死，不要移回顶层。
-  - 上游真修法（未提交，最终解）：安装失败时不要登记 fiber，让紧随其后的 `tools/change`（旧 fiber 拆除时必然会发）触发重试；
-    顺带把同函数 `removeScoped` 里的 `void fiber.dispose().catch(...)` 包成 `Promise.resolve(...)`（见上方已知告警）。
-- **我们的强制面不是这个缺陷的原因。** 强制面是 standing guard（`guard()` 不发 `tools/change`）；这条缺陷是官方 per-Agent
-  安装自己的顺序问题，与我们的 guard 无关。**唯一会发 `tools/change` 的是 1.7.7 起加在 Agent 自身 scope 上的 depth-0 目录
-  mask（`restrict({ allow: ['subagent', 'list_subagent_models'] })`），所以它刻意延后一个 macrotask 执行**，创建/切换 dispatch 里不产生任何本插件的
-  `tools/change`；1.7.6 之前误判为“无法规避”，现在用行位置规避（上游修好后可还原为顶层行）。5 个编程 preset 只是恰好在该轮
-  dispatch 里“拆在前、装在後”而没撞上。
-- **可选的整体回退**：删掉 6 个 preset spawn 行的 `modelSelection` / `modelDiscovery` 键（各两行）即可让所有 preset 都不会撞名，
-  代价是失去路由参数与 `list_subagent_models`；`chat-subagent` 因此暂时不可用，是否回退由使用方决定。
 
 ## `codex-coding-agent` preset
 

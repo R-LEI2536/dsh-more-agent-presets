@@ -25,8 +25,7 @@
         "./presets/iflow-cre-agent.patch.yml",
         "./presets/pair-coding-agent.patch.yml",
         "./presets/qwencode-coding-agent.patch.yml",
-        "./presets/chat-agent.patch.yml",
-        "./presets/chat-subagent.patch.yml"
+        "./presets/chat-agent.patch.yml"
       ]
     }
   },

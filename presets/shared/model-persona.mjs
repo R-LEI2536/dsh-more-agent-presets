@@ -1,10 +1,8 @@
 /**
  * chat-agent — model-dependent persona.
  *
- * Lives in `presets/shared/` because BOTH chat presets read it: `chat-agent`
- * mounts it as its only prompt section, and `chat-subagent` imports
- * `personaTable()` / `pickPersona()` / `sessionModel()` and appends its
- * delegation note. Neither preset reaches into the other's directory.
+ * Lives in `presets/shared/` alongside the other shared assets; `chat-agent`
+ * mounts it as its only prompt section.
  * `presets/chat-agent/model-persona.mjs` is a re-export shim for a profile patch
  * that restated the path shipped through 1.6.2; it resolves to this same module
  * instance, so there is still one cached table and one read.

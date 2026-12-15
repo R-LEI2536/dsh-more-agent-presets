@@ -11,20 +11,12 @@
  * a separate switch: `modelDiscovery: true` on ONE delegation instance per tool
  * scope registers the read-only `list_subagent_models` (`src/index.ts:196`), and
  * a second owner in the same scope collides on the tool name. The five coding
- * presets opt into both, and so does `chat-subagent` — its catalog then holds
- * two entries, one acting tool and one read-only lister, and `delegator.mjs`
- * decides its mask from the inherited names (delegator point 5). `chat-agent`
- * mounts no delegation row.
+ * presets opt into both; `chat-agent` mounts no delegation row.
  *
  * The Host row is no longer a mount dependency on 0.2.2: the opt-in mounts
  * without `@deepseek-ai/dsh-tool-subagent/model-selection-settings` and limits
  * explicit selection to the parent route instead. Both READMEs must still name
  * that row, because it is what grants the wider authorized list.
- *
- * `chat-subagent` is also pinned to keep its delegation row INSIDE a
- * `cordis:group`: 0.2.2 removed the per-Agent install that made that position
- * load-bearing during a preset switch, but the grouping is still the shape the
- * five coding presets mount and moving it back buys nothing.
  *
  * Not in `files`, so it never ships.
  */
@@ -92,36 +84,6 @@ for (const id of OPTED_IN) {
   assert.doesNotMatch(fork, /^\s+modelSelection:/m, `${id}: the fork row stays off selection`)
   assert.doesNotMatch(fork, /^\s+modelDiscovery:/m, `${id}: the fork row must not own discovery`)
 }
-
-// chat-subagent: in, for the same capability. Its catalog holds two entries —
-// `subagent` acts, `list_subagent_models` only reports the authorized routes —
-// so its "exactly one tool" invariant reads "exactly one tool that ACTS". It
-// mounts no fork row, so only the spawn opt-in applies here.
-const chatSubagent = read('chat-subagent')
-const chatSpawn = configOf(chatSubagent, 'tool-subagent')
-assert.match(chatSpawn, /^\s+provider: spawn$/m, 'chat-subagent: the delegation row must keep the spawn transport')
-assert.match(chatSpawn, /^\s+toolName: subagent$/m, 'chat-subagent: the delegation row must keep the `subagent` name')
-assertOptedIn(chatSubagent, chatSpawn, 'chat-subagent')
-assert.doesNotMatch(chatSubagent, /- id: tool-subagent-fork/, 'chat-subagent mounts no fork row')
-
-// The delegation row must be a CHILD of a `cordis:group`, never a top-level
-// row. 0.2.2-rc.1 removed the per-Agent install that made this load-bearing
-// (one registration per preset scope now), but the shape stays pinned: it is
-// what the five coding presets mount, and moving it buys nothing.
-const indentationOf = rowId => new RegExp(`^([ \\t]*)- id: ${rowId}$`, 'm').exec(chatSubagent)?.[1].length
-const delegatorIndent = indentationOf('delegator')
-const delegationIndent = indentationOf('tool-subagent')
-assert.equal(typeof delegatorIndent, 'number', 'chat-subagent: the delegator row must stay in the declaration')
-assert.equal(typeof delegationIndent, 'number', 'chat-subagent: the delegation row must stay in the declaration')
-assert.ok(
-  delegationIndent > delegatorIndent,
-  'chat-subagent: the delegation row must be nested inside a group, not top-level',
-)
-assert.match(
-  chatSubagent,
-  /- id: delegation\n[ \t]+name: cordis:group\n[ \t]+group: true\n[ \t]+isolate:\n[ \t]+workflowEngine: true\n[ \t]+config:\n(?:[ \t]+#.*\n)*[ \t]+- id: tool-subagent\n/,
-  'chat-subagent: the `delegation` group must be the row carrier',
-)
 
 // chat-agent: the chat preset must not grow a delegation row.
 const chatAgent = read('chat-agent')

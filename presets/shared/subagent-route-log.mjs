@@ -6,12 +6,10 @@
  * coding presets) a call may name `provider`/`model`/`reasoning_effort` from the
  * Host's authorized list. Either way the terminal otherwise says nothing about
  * which model did the work, and a child that quietly ran on an unexpected route
- * is invisible — that is what this row is for. `chat-subagent` does not mount
- * it: its `delegator` already logs the same line while it masks the child.
+ * is invisible — that is what this row is for.
  *
- * The two readers below live here rather than in one preset's directory because
- * several presets need the same answer; `presets/chat-subagent/delegator.mjs`
- * imports and re-exports them, so there is still one implementation.
+ * The two readers below live here because the five coding presets share one
+ * implementation.
  */
 
 import { sessionModel } from './model-persona.mjs'

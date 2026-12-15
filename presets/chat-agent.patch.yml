@@ -37,8 +37,7 @@
         plugins:
           # `model-persona.mjs` replaces the official `@deepseek-ai/dsh-persona`
           # row. The text is NOT here: the plugin reads
-          # `presets/shared/model-personas.json` (the only copy) itself. It sits
-          # in `presets/shared/` because `chat-subagent` reads the same table;
+          # `presets/shared/model-personas.json` (the only copy) itself.
           # `presets/chat-agent/model-persona.mjs` is only a re-export shim kept
           # for overrides written against the pre-1.7.0 path.
           - id: model-persona

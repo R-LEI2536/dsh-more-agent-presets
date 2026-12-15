@@ -9,7 +9,7 @@
  * model-selection opt-in, retired a subpath export and moved the vendor set.
  * The 0.3.0 line moves the bundle floor and every shipped dependency to
  * `0.3.0-rc.2`, and its `tool-fs` row defaults `apply_patch` on; this bundle
- * keeps its 0.2.2 tool table by setting `applyPatch: false` on all six
+ * keeps its 0.2.2 tool table by setting `applyPatch: false` on all five
  * `tool-fs` rows.
  * Only some removals
  * fail loudly: `persona`/`toolFilter` throw in `apply()`, the retired subpath
@@ -174,7 +174,7 @@ assert.ok(Array.isArray(patches) && patches.length > 0, 'package.json must decla
 // later 0.3.0 prereleases, and rejects `0.4.0-0`. Unlike 1.8.x it is not a
 // corridor floor: the live `subagentModelSelection` service and the
 // `applyPatch` switch this release relies on did not exist on the 0.2.2 line,
-// so an older host must skip the bundle loudly instead of mounting seven
+// so an older host must skip the bundle loudly instead of mounting six
 // broken presets.
 assert.equal(
   manifest.engines?.dsh,

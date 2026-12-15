@@ -7,8 +7,7 @@
  * a child's route is either named by the delegation call (`provider`/`model`
  * from the Host's authorized list, the opt-in the coding presets carry) or
  * inherited from the parent session, and no other component reports it. The five
- * coding presets mount this row; `chat-subagent` does not, because its
- * `delegator` prints the same line while it masks the child.
+ * coding presets mount this row.
  *
  * Not in `files`, so this check ships nowhere.
  */
@@ -20,10 +19,6 @@ import {
   childRoute,
   depthOf,
 } from './presets/shared/subagent-route-log.mjs'
-import {
-  childRoute as childRouteViaDelegator,
-  depthOf as depthOfViaDelegator,
-} from './presets/chat-subagent/delegator.mjs'
 
 /** The presets that mount the row, and the module path the row must name. */
 const MOUNTED_BY = [
@@ -64,11 +59,6 @@ function fakeAgent({ id = 'child', depth = 1, provider, model } = {}) {
     session: { header: {} },
   }
 }
-
-// ── one implementation, shared with the delegator ────────────────────────────
-
-assert.equal(childRouteViaDelegator, childRoute, 'the delegator re-exports this exact function')
-assert.equal(depthOfViaDelegator, depthOf, 'the delegator re-exports this exact function')
 
 // ── depth ────────────────────────────────────────────────────────────────────
 
@@ -137,10 +127,7 @@ for (const id of MOUNTED_BY) {
   assert.equal([...patch.matchAll(/- id: subagent-route-log\n/g)].length, 1, `${id}: exactly one row`)
 }
 
-// `chat-subagent` logs the same line from its delegator, so a second row would
-// duplicate every child; `chat-agent` has no delegation at all.
-assert.doesNotMatch(readFileSync(new URL('./presets/chat-subagent.patch.yml', import.meta.url), 'utf8'),
-  /subagent-route-log/, 'chat-subagent logs from its delegator instead')
+// `chat-agent` has no delegation at all, so it must not grow this row.
 assert.doesNotMatch(readFileSync(new URL('./presets/chat-agent.patch.yml', import.meta.url), 'utf8'),
   /^\s+- id: subagent-route-log$/m, 'chat-agent delegates nothing')
 

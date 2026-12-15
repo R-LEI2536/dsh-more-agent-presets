@@ -1,13 +1,12 @@
 # 模型 → 系统提示词表 · 语义
 
-> **状态：已接入 `chat-agent` 与 `chat-subagent`。** 文案的唯一真源是
+> **状态：已接入 `chat-agent`。** 文案的唯一真源是
 > `presets/shared/model-personas.json`：插件 `presets/shared/model-persona.mjs` 在 apply 时自己读它，
 > patch 的 `model-persona` 行**不带 `config`**，因此不存在第二份副本，也没有「两处同步」这回事。
 > 本文档只说明**怎么选行**。
 
-用途：需要「按模型名切换系统提示词」的 preset。两个消费者共用这一份表：`chat-agent` 把它当作
-该会话的**全部**系统提示词（`complete: true`），`chat-subagent` 在它后面追加一段派活说明
-（`presets/chat-subagent/delegation-note.md`）。
+用途：需要「按模型名切换系统提示词」的 preset；`chat-agent` 把它当作该会话的**全部**系统提示词
+（`complete: true`）。
 `presets/chat-agent/model-persona.mjs` 只是兼容 re-export（≤1.6.2 发布过那个路径），没有第二份实现。
 
 改文案：只改 `presets/shared/model-personas.json`（键为 `default` 与各
