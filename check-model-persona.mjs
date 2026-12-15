@@ -10,10 +10,14 @@
  * of the table — fails here too, as does a `file` row whose reference escapes
  * the plugin directory. It also pins the two Gemini bodies: each model id
  * matches its own file-backed row, and neither body may carry an XML tag, tool
- * name or component name — the vocabulary the adaptation deleted. And it pins
- * the move to `presets/shared/`: the declaration's row `name` exists on disk,
- * and the pre-1.7.0 specifier (`presets/chat-agent/model-persona.mjs`) is a
- * re-export of this same module instance. Not in `files`, so it never ships.
+ * name or component name — the vocabulary the adaptation deleted. DeepSeek
+ * models must resolve to the official chat preset's persona text verbatim, and
+ * the `chat-agent` declaration must carry the official chat features
+ * (`latest-reminder`, `tool-web`, compaction) without the old `no-tools` row.
+ * And it pins the move to `presets/shared/`: the declaration's row `name`
+ * exists on disk, and the pre-1.7.0 specifier
+ * (`presets/chat-agent/model-persona.mjs`) is a re-export of this same module
+ * instance. Not in `files`, so it never ships.
  */
 
 import assert from 'node:assert/strict'
@@ -58,9 +62,25 @@ assert.match(pickPersona('gpt-6.1-sol', table), /^You are Codex, a coding agent 
 assert.match(pickPersona('daseinai-gpt.gpt-6.1-sol', table), /^You are Codex, a coding agent based on GPT-6/)
 assert.notEqual(pickPersona('gpt-6.1-sol', table), table.default)
 
-// An unrelated model, and an assembly with no model at all, fall to `default`.
+// DeepSeek models use the official chat preset's persona verbatim, including
+// the variants that used to have their own rows.
+const OFFICIAL_CHAT_PERSONA = '该助手为DeepSeek，由深度求索公司创造。'
 assert.equal(sessionModel(ctxWith(undefined), agentWith('deepseek-v4.1-flash')), 'deepseek-v4.1-flash')
-assert.equal(pickPersona(sessionModel(ctxWith(undefined), agentWith('deepseek-v4.1-flash')), table), table.default)
+for (const model of [
+  'deepseek-v4.1-flash',
+  'daseinai.deepseek-v4.1-flash',
+  'deepseek-r1',
+  'deepseek-r1-0528',
+  'deepseek-reasoner',
+]) {
+  assert.equal(
+    pickPersona(model, table),
+    OFFICIAL_CHAT_PERSONA,
+    `DeepSeek model ${model} must use the official chat persona`,
+  )
+}
+// An unrelated model, and an assembly with no model at all, still fall to `default`.
+assert.equal(pickPersona('unrelated-model', table), table.default)
 assert.equal(pickPersona(sessionModel(ctxWith(undefined), agentWith(undefined)), table), table.default)
 
 // A `file` row resolves against the plugin directory; escapes and absolute paths are refused.
@@ -89,6 +109,17 @@ const chatAgentPatch = readFileSync(new URL('./presets/chat-agent.patch.yml', im
 const personaRowName = /- id: model-persona\s+name: '([^']+)'/.exec(chatAgentPatch)?.[1]
 assert.equal(personaRowName, 'dsh-more-agent-presets/presets/shared/model-persona.mjs')
 assert.ok(existsSync(new URL(`./${personaRowName.replace('dsh-more-agent-presets/', '')}`, import.meta.url)))
+
+// chat-agent mirrors the official chat preset's capability rows; the persona
+// row above is the one deliberate difference.
+assert.match(chatAgentPatch, /- id: latest-reminder\s+name: '@deepseek-ai\/dsh-latest-reminder'/)
+assert.match(
+  chatAgentPatch,
+  /- id: tool-web\s+name: '@deepseek-ai\/dsh-tool-web'\s+config:\s+fetch: true\s+searchTimeoutMs: 60000/,
+)
+assert.match(chatAgentPatch, /- id: compaction-basic\s+name: '@deepseek-ai\/dsh-compaction-basic'/)
+assert.match(chatAgentPatch, /- id: command-compact\s+name: '@deepseek-ai\/dsh-command-compact'/)
+assert.doesNotMatch(chatAgentPatch, /^\s+- id: no-tools$/m, 'chat-agent must not mount the old zero-tool mask')
 
 // The two Gemini bodies: each is one capture's adaptation, matched by its own model id (the
 // provider prefix is stripped before matching, so `daseinai.gemini-3.8-flash` hits the same row

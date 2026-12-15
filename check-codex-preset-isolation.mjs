@@ -8,7 +8,7 @@ import * as suppress from './presets/codex-coding-agent/suppress-harness-info.mj
 import * as chat from './presets/shared/model-persona.mjs'
 
 const checkout = process.env.DSH_CHECKOUT ?? process.argv[2]
-if (!checkout) throw new Error('Set DSH_CHECKOUT or pass the DSH 0.2.2-rc.3 checkout path')
+if (!checkout) throw new Error('Set DSH_CHECKOUT or pass the DSH 0.3.0-rc.2 checkout path')
 const load = file => import(pathToFileURL(resolve(checkout, file)).href)
 const { Context } = await load('vendor/cordis/lib/index.js')
 const { createScope, scopeOf, scopeTarget } = await load('packages/core/scope/lib/index.js')

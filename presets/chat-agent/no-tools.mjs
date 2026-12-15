@@ -1,4 +1,9 @@
 /**
+ * NOTE (1.12.0): `chat-agent` no longer mounts this plugin. It now mirrors the
+ * official `chat` preset and exposes `web_search` / `web_fetch` through
+ * `tool-web`; this module stays available under the bundle's `./presets/*`
+ * export for profiles that explicitly opt into a no-tool composition.
+ *
  * chat-agent — hide every tool this preset's agents can reach.
  *
  * TWO calls, because the tool registry has two planes and only one of them is
@@ -86,7 +91,7 @@ export function apply(ctx) {
 
   // Plane 2 — the agent's own registrations, which the restriction above cannot
   // reach (see the header). Optional API: the declared floor is
-  // `^0.2.2-rc.1`, so a build without `guard()` must degrade loudly rather than
+  // `^0.3.0-rc.2`, so a build without `guard()` must degrade loudly rather than
   // fail the preset composition.
   if (typeof ctx.tools.guard !== 'function') {
     // `ctx.logger`, not `ctx.get('logger')`: cordis assigns the logger in the

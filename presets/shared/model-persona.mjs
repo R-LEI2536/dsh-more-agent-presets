@@ -1,10 +1,8 @@
 /**
  * chat-agent — model-dependent persona.
  *
- * Lives in `presets/shared/` because BOTH chat presets read it: `chat-agent`
- * mounts it as its only prompt section, and `chat-subagent` imports
- * `personaTable()` / `pickPersona()` / `sessionModel()` and appends its
- * delegation note. Neither preset reaches into the other's directory.
+ * Lives in `presets/shared/` alongside the other shared assets; `chat-agent`
+ * mounts it as its only prompt section.
  * `presets/chat-agent/model-persona.mjs` is a re-export shim for a profile patch
  * that restated the path shipped through 1.6.2; it resolves to this same module
  * instance, so there is still one cached table and one read.
@@ -51,9 +49,11 @@
  *     be prepended (`daseinai.gemini-3.8-flash`) while the model's own name may
  *     contain a dot (`gemini-3.7-flash`), so one split rule cannot cover both;
  *   - exact alias match first; otherwise the LONGEST alias that is a prefix of
- *     the key (`qwen3-coder` hits `qwen`, `deepseek-r1-0528` hits
- *     `deepseek-r1`); otherwise the `default` entry. A bare `deepseek` alias
- *     would swallow `deepseek-v4.1-flash` — the source document forbids it.
+ *     the key (`qwen3-coder` hits `qwen`, `deepseek-r1-0528` hits `deepseek`);
+ *     otherwise the `default` entry. The bare `deepseek` alias is intentional:
+ *     every DeepSeek chat model maps to the official chat preset's persona
+ *     text, so a future DeepSeek id does not silently fall through to the
+ *     generic default.
  *
  * Text is used verbatim; `\n` inside a JSON string is a real newline.
  */

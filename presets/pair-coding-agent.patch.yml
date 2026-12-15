@@ -284,6 +284,8 @@
           # Default filesystem tools (read, write, edit) - DISABLED in favor of custom tools
           - id: tool-fs
             name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
 
           - id: tool-fs-search
             name: '@deepseek-ai/dsh-tool-fs-search'

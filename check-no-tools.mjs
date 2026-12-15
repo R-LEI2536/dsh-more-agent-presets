@@ -1,6 +1,10 @@
 /**
  * Runnable check for `presets/chat-agent/no-tools.mjs`.
  *
+ * Keep this standalone plugin covered even though `chat-agent` no longer
+ * mounts it (1.12.0); the bundle still exports `./presets/*` for profiles that
+ * opt into a no-tool composition.
+ *
  *   node check-no-tools.mjs
  *
  * Both planes must be masked: the inherited surface by a restriction, and an
@@ -44,7 +48,7 @@ assert.equal(typeof reason, 'string')
 assert.ok(reason.length > 0)
 assert.deepEqual(current.seen.warnings, [])
 
-// A build without `tools.guard()` (declared floor is `^0.2.2-rc.1`) must warn,
+// A build without `tools.guard()` (declared floor is `^0.3.0-rc.2`) must warn,
 // not throw, and must still mask the inherited plane.
 const legacy = fakeCtx({ withGuard: false })
 apply(legacy.ctx)
