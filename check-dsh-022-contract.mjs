@@ -7,7 +7,7 @@
  * (`persona`/`toolFilter` throw; `backgroundMode`/`enableRunInBackground` left
  * the schema) and removed one prompt variable; the 0.2.2 line renamed the
  * model-selection opt-in, retired a subpath export and moved the vendor set.
- * The 0.3.0 line moves the bundle floor and every shipped dependency to
+ * The 0.3.0 line moves the bundle floor to `^0.3.0-rc.2`, its DSH peers to
  * `0.3.0-rc.2`, and its `tool-fs` row defaults `apply_patch` on; this bundle
  * keeps its 0.2.2 tool table by setting `applyPatch: false` on all five
  * `tool-fs` rows.
@@ -59,14 +59,20 @@
  *    value, so an unset row exposes a new tool. This bundle keeps its previous
  *    model-visible tool table by setting `applyPatch: false` on every `tool-fs`
  *    row.
+ * 10. Packages shipped with DSH resolve from the DSH installation, so a bundle
+ *    must not list them in `dependencies`. Shipping a copy lets a profile copy
+ *    shadow a different host release (1.8.3) and makes the host warn when it
+ *    resolves the same package from two paths. The DSH peers stay exact
+ *    `0.3.0-rc.2` because our own code imports `dsh-llm` and older gates read
+ *    peers when `engines.dsh` is absent.
  *
- * Comments are excluded from 3 through 9 on purpose — the upgrade notes name
+ * Comments are excluded from 3 through 10 on purpose — the upgrade notes name
  * the removed key, subpath and variable in prose — while block scalars
  * (`text: |`, `prefix: >`, `section: |`, …) count as live text, because they are
  * rendered into the prompt verbatim.
  *
  * Not in `files`, so it never ships. Renamed from `check-dsh-021-contract.mjs`
- * in 1.9.0; rules 1-9 are the 0.2.1/0.2.2/0.3.0 rules the current line
+ * in 1.9.0; rules 1-10 are the 0.2.1/0.2.2/0.3.0 rules the current line
  * enforces.
  */
 
@@ -182,16 +188,21 @@ assert.equal(
   'engines.dsh must admit the 0.3.0-rc.* line, not pin one runtime',
 )
 assert.doesNotMatch(manifest.engines?.dsh ?? '', /^\d/, 'engines.dsh must not be an exact version')
-// The versions the bundle SHIPS stay EXACT `0.3.0-rc.2` — the runtime this
-// release targets. A range here let pnpm resolve host copies into a profile
-// while another host ran, and the profile copy shadowed the host's (1.8.3);
-// exact versions keep one install on one runtime. Nothing in the manifest may
-// stay on an older line.
-for (const field of ['dependencies', 'peerDependencies']) {
-  for (const [name, range] of Object.entries(manifest[field] ?? {})) {
-    if (!name.startsWith('@deepseek-ai/dsh-')) continue
-    assert.equal(range, '0.3.0-rc.2', `${name} (${field}) must pin 0.3.0-rc.2, got ${range}`)
-  }
+// DSH ships these packages in the host installation; the bundle must not ship
+// its own copies. A profile copy with a range once shadowed a different host
+// release (1.8.3), and duplicate paths now produce host warnings. Only the DSH
+// packages our own code imports or the older compatibility gate reads stay as
+// exact-pinned peers.
+const bundledDshDependencies = Object.keys(manifest.dependencies ?? {})
+  .filter(name => name.startsWith('@deepseek-ai/dsh-'))
+assert.deepEqual(
+  bundledDshDependencies,
+  [],
+  `DSH packages resolve from the host; do not ship ${bundledDshDependencies.join(', ')} in dependencies`,
+)
+for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
+  if (!name.startsWith('@deepseek-ai/dsh-')) continue
+  assert.equal(range, '0.3.0-rc.2', `${name} (peerDependencies) must pin 0.3.0-rc.2, got ${range}`)
 }
 assert.ok(
   !/0\.2\.[12]-rc|0\.2\.\d/.test(JSON.stringify(manifest)),

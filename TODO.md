@@ -3,6 +3,22 @@
 Future work tracked here. Items are recorded as discovered; revisit and resolve
 or remove them once a decision lands.
 
+## 2026-12-15：DSH 官方包改由宿主提供（1.14.0）
+
+> 本机 Node 为 24.18.0，低于 DSH 0.3.0 要求的 `^24.22.3 || >=26.13.1`；本轮没有启动
+> 真实 DSH 宿主。
+
+- [x] **移除随插件安装的 24 个 DSH 官方包。** 删除 `package.json` 的 `dependencies`；这些包改由 DSH
+  宿主提供。保留 4 个 peer 不变（`@deepseek-ai/cordis`、`@deepseek-ai/cordis-plugin-loader`、
+  `@deepseek-ai/dsh-agent-preset-registry`、`@deepseek-ai/dsh-llm`）。
+- [x] **契约检查。** `check-dsh-022-contract.mjs` 规则 10 要求 `dependencies` 中不得出现
+  `@deepseek-ai/dsh-*`；dsh peer 仍精确钉 `0.3.0-rc.2`，7 个 check 全部通过。
+- [x] **文档。** 双 README 的依赖说明改为“不随包安装 DSH 官方包，从宿主安装目录解析”；
+  历史 `CHANGELOG.md` 与旧 TODO 记录不改写。
+- [ ] **真实宿主验证（待做）。** 在 `0.3.0-rc.2` 的 profile 里重新安装 GitHub 分支并重启，确认：
+  启动日志不再出现同名 DSH 包的两条解析路径 warning；preset 选择器仍是 6 个；
+  6 个 preset 引用的官方插件行都能正常打开。
+
 ## 2026-12-15：删除 `chat-subagent` preset（1.13.0）
 
 > 本节按证据类别标注：`[实跑]` 是本轮执行的删除、check 与 patch 解析；`[未验证]` 需要真实
