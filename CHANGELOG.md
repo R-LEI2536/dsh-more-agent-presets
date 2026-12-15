@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.14.0] - 2026-12-15
+
+### Changed (host-provided DSH packages)
+
+- **The bundle no longer ships DSH packages.** Removed the 24 exact-pinned `@deepseek-ai/dsh-*` entries from `dependencies`. Packages shipped with DSH resolve from the DSH installation, so a profile install no longer adds a second copy of the official preset, tool and runtime packages. This removes the duplicate-path warnings when DSH runs from source while keeping the host's `0.3.0-rc.2` packages. The four peer dependencies are unchanged, including the two DSH peers pinned at `0.3.0-rc.2`; `engines.dsh` stays `^0.3.0-rc.2`.
+- **Contract check.** `check-dsh-022-contract.mjs` now rejects any `@deepseek-ai/dsh-*` entry in `dependencies`, while continuing to pin the DSH peers at `0.3.0-rc.2` and the vendor peer ranges.
+- **Docs.** Both READMEs now state that the bundle ships no dependencies and resolves DSH packages from the host, and that older hosts are skipped by `engines.dsh` rather than mixing profile copies.
+- **Verification in this round.** `pnpm install --store-dir=.pnpm-cache/v11 --config.minimumReleaseAge=0` removed the 24 shipped entries and their transitive packages; all seven `check-*.mjs` gates pass; the compatibility gate, computed with the real `evaluatePluginCompatibility` from `@deepseek-ai/dsh-app-boot@0.3.0-rc.2` at runtime `0.3.0-rc.2`, passes. **Not measured:** an actual `0.3.0-rc.2` profile install and restart from GitHub to confirm the warnings are gone and that all six presets still load; local Node 24.18.0 is below the target minimum. Recorded in `TODO.md`.
+
 ## [1.13.0] - 2026-12-15
 
 ### Removed (`chat-subagent` preset)
