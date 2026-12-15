@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.13.0] - 2026-12-15
+
+### Removed (`chat-subagent` preset)
+
+- **The `chat-subagent` preset is removed.** Its declaration (`presets/chat-subagent.patch.yml`), its preset assets (`presets/chat-subagent/delegator.mjs` and `presets/chat-subagent/delegation-note.md`) and its dedicated `check-delegator.mjs` gate are deleted, and `package.json`'s `dsh.bundle.patch` no longer lists the layer. The six remaining presets are `chat-agent` and the five coding presets; users who need delegated children should use a coding preset. This is a breaking removal of one preset id.
+- **Shared route logging stays.** `presets/shared/subagent-route-log.mjs` is still mounted by the five coding presets. `check-subagent-route-log.mjs` now validates only that shared row (and still asserts `chat-agent` does not mount it), while `check-subagent-model-selection.mjs` validates only the five coding presets' model-selection switches (and still asserts `chat-agent` has no delegation row).
+- **Bundle and check counts move from eight to seven.** `dsh.bundle.patch` is now `cordis.patch.yml` plus six preset declarations, and the repository keeps seven `check-*.mjs` gates. All 24 dependencies remain in use by the remaining presets and modules, so no dependency is removed; `engines.dsh` and the DSH version pins are unchanged from 1.12.0.
+- **Docs.** Both READMEs drop the `chat-subagent` section and update every seven/eight count to six/seven; `CONTEXT.md` drops the **Catalog mask**, **Delegator preset**, **Delegation contract**, **Delegation guard**, **Subagent tool list** and **Delegated child** entries and trims **Subagent model selection** to the five coding presets; `TODO.md` drops the obsolete chat-subagent follow-up plans. Historical changelog and TODO entries are left intact.
+- **Verification in this round.** All seven remaining `check-*.mjs` gates pass; `chat-agent.patch.yml` still parses with the installed `yaml@2.9.1` as `model-persona`, `latest-reminder`, `tool-web`, `compaction`; `pnpm install --frozen-lockfile` still reports the lockfile up to date after the manifest change. **Not measured:** a real DSH `0.3.0-rc.2` host run (local Node 24.18.0 is below the target minimum); the compatibility gate is not re-run because `engines.dsh` and the DSH peers did not change.
+
 ## [1.12.0] - 2026-12-15
 
 ### Changed (`chat-agent` now mirrors the official `chat` preset)
