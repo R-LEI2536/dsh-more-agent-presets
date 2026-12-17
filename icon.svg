@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="Agent presets">
+  <rect x="8" y="7.5" width="14" height="16" rx="2.4" fill="none" stroke="#98a5e6" stroke-width="1.6"/>
+  <rect x="11" y="10" width="14" height="16" rx="2.4" fill="none" stroke="#7183da" stroke-width="1.6"/>
+  <rect x="14" y="12.5" width="14" height="16" rx="2.4" fill="#4a63d8"/>
+  <path d="M17.7 17h6.8M17.7 20.5h6.8M17.7 24h4.6" fill="none" stroke="#8fd8c0" stroke-width="1.8" stroke-linecap="round"/>
+</svg>
