@@ -13,7 +13,9 @@
  * name or component name — the vocabulary the adaptation deleted. DeepSeek
  * models must resolve to the official chat preset's persona text verbatim, and
  * the `chat-agent` declaration must carry the official chat features
- * (`latest-reminder`, `tool-web`, compaction) without the old `no-tools` row.
+ * (`optional-working-directory-context`, `latest-reminder`,
+ * `tool-registry-native` allowlist, `tool-web`, compaction) without the old
+ * `no-tools` row.
  * And it pins the move to `presets/shared/`: the declaration's row `name`
  * exists on disk, and the pre-1.7.0 specifier
  * (`presets/chat-agent/model-persona.mjs`) is a re-export of this same module
@@ -113,6 +115,14 @@ assert.ok(existsSync(new URL(`./${personaRowName.replace('dsh-more-agent-presets
 // chat-agent mirrors the official chat preset's capability rows; the persona
 // row above is the one deliberate difference.
 assert.match(chatAgentPatch, /- id: latest-reminder\s+name: '@deepseek-ai\/dsh-latest-reminder'/)
+assert.match(
+  chatAgentPatch,
+  /- id: optional-working-directory-context\s+name: '@deepseek-ai\/dsh-working-directory-context'\s+config:\s+required: false/,
+)
+assert.match(
+  chatAgentPatch,
+  /- id: tool-registry-native\s+name: '@deepseek-ai\/dsh-tool-registry-native'\s+config:\s+allow: \[web_search, web_fetch\]/,
+)
 assert.match(
   chatAgentPatch,
   /- id: tool-web\s+name: '@deepseek-ai\/dsh-tool-web'\s+config:\s+fetch: true\s+searchTimeoutMs: 60000/,

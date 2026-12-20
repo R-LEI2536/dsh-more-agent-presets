@@ -8,7 +8,7 @@
  * the schema) and removed one prompt variable; the 0.2.2 line renamed the
  * model-selection opt-in, retired a subpath export and moved the vendor set.
  * The 0.3.0 line moves the bundle floor to `^0.3.0-rc.2`, its DSH peers to
- * `0.3.0-rc.2`, and its `tool-fs` row defaults `apply_patch` on; this bundle
+ * `^0.3.0-rc.2`, and its `tool-fs` row defaults `apply_patch` on; this bundle
  * keeps its 0.2.2 tool table by setting `applyPatch: false` on all four
  * `tool-fs` rows.
  * Only some removals
@@ -62,9 +62,11 @@
  * 10. Packages shipped with DSH resolve from the DSH installation, so a bundle
  *    must not list them in `dependencies`. Shipping a copy lets a profile copy
  *    shadow a different host release (1.8.3) and makes the host warn when it
- *    resolves the same package from two paths. The DSH peers stay exact
- *    `0.3.0-rc.2` because our own code imports `dsh-llm` and older gates read
- *    peers when `engines.dsh` is absent.
+ *    resolves the same package from two paths. The two DSH peers stay as
+ *    `^0.3.0-rc.2` ranges, matching `engines.dsh`: they cover rc.2 through the
+ *    later 0.3.0 prereleases (including rc.4), so a package manager does not
+ *    treat a newer rc host as a mismatch, while our own code still imports
+ *    `dsh-llm` from the host.
  *
  * Comments are excluded from 3 through 10 on purpose — the upgrade notes name
  * the removed key, subpath and variable in prose — while block scalars
@@ -192,7 +194,8 @@ assert.doesNotMatch(manifest.engines?.dsh ?? '', /^\d/, 'engines.dsh must not be
 // its own copies. A profile copy with a range once shadowed a different host
 // release (1.8.3), and duplicate paths now produce host warnings. Only the DSH
 // packages our own code imports or the older compatibility gate reads stay as
-// exact-pinned peers.
+// peers; both carry the same `^0.3.0-rc.2` range as `engines.dsh` so a package
+// manager accepts every 0.3.0 rc host this bundle admits.
 const bundledDshDependencies = Object.keys(manifest.dependencies ?? {})
   .filter(name => name.startsWith('@deepseek-ai/dsh-'))
 assert.deepEqual(
@@ -202,7 +205,7 @@ assert.deepEqual(
 )
 for (const [name, range] of Object.entries(manifest.peerDependencies ?? {})) {
   if (!name.startsWith('@deepseek-ai/dsh-')) continue
-  assert.equal(range, '0.3.0-rc.2', `${name} (peerDependencies) must pin 0.3.0-rc.2, got ${range}`)
+  assert.equal(range, '^0.3.0-rc.2', `${name} (peerDependencies) must stay in the ^0.3.0-rc.2 range, got ${range}`)
 }
 assert.ok(
   !/0\.2\.[12]-rc|0\.2\.\d/.test(JSON.stringify(manifest)),

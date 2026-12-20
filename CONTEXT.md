@@ -21,7 +21,7 @@ profile 级作用域，拥有共享服务（会话、token meter、沙箱策略�
 _Avoid_: 全局、core
 
 **Chat preset**:
-对齐官方 `chat` preset 的聊天模式：完整 persona、`latest-reminder`、`tool-web`（`web_search` / `web_fetch`）与压缩组；不自挂读写文件、命令或派活行。persona 由 **Model persona** 从共享表按当前模型选择，DeepSeek 模型使用官方 `chat` 人设原文。旧的 `no-tools` 小插件仍随包导出，但 `chat-agent` 已不再挂载它。
+对齐官方 `chat` preset 的聊天模式：完整 persona、可选工作目录上下文（`optional-working-directory-context`，`required: false`）、`latest-reminder`、根 `tool-registry-native` 名单（只提供 `web_search` / `web_fetch`）、`tool-web` 与压缩组；不自挂读写文件、命令或派活行。根名单把其他全局注册工具（如 CUA）排除在会话外。persona 由 **Model persona** 从共享表按当前模型选择，DeepSeek 模型使用官方 `chat` 人设原文。旧的 `no-tools` 小插件仍随包导出，但 `chat-agent` 已不再挂载它。
 _Avoid_: zero-tool preset、minimal preset（`minimal` 是随 DSH 发布、保留持久 shell 的 preset）
 
 **Model persona**:
@@ -38,7 +38,7 @@ preset 层小插件以 `ctx.tools.restrict({ allow: [] })` 屏蔽 agent 继承�
 _Avoid_: `toolFilter`（0.2.1 起 `@deepseek-ai/dsh-tool-subagent` 已删除该配置键：子 agent 的工具集只由它所在的 preset 决定）
 
 **Working directory context**:
-`@deepseek-ai/dsh-working-directory-context`（0.3.0 起从 `@deepseek-ai/dsh-working-directory` 拆出）以 `required: true` 的 `working-directory:current` runtime context 提供会话的当前目录；`ctx.workingDirectory` 服务（含 `ensure()` / `get(session)`）仍由 `@deepseek-ai/dsh-working-directory` 提供。0.2.1 起 `{{cwd}}` prompt 变量已不存在，preset 的 persona / section 文本里出现它会让 prompt 组装在请求前抛错；`session.header.cwd` 只是创建时的项目身份与权限根，会被 `working_directory({ cd })` 弄得过期——要读实时目录用 `ctx.get('workingDirectory').get(session)`。
+`@deepseek-ai/dsh-working-directory-context`（0.3.0 起从 `@deepseek-ai/dsh-working-directory` 拆出）以 `required: true` 的 `working-directory:current` runtime context 提供会话的当前目录；0.3.0-rc.4 起新增可选的 `config.required`（默认 `true`），scoped `required: false` 会注册非必需上下文并跳过该实例的工作目录校验（校验仍由 Host 的必需实例负责），官方 `chat` 与 `chat-agent` 都显式写 `required: false`。`ctx.workingDirectory` 服务（含 `ensure()` / `get(session)`）仍由 `@deepseek-ai/dsh-working-directory` 提供。0.2.1 起 `{{cwd}}` prompt 变量已不存在，preset 的 persona / section 文本里出现它会让 prompt 组装在请求前抛错；`session.header.cwd` 只是创建时的项目身份与权限根，会被 `working_directory({ cd })` 弄得过期——要读实时目录用 `ctx.get('workingDirectory').get(session)`。
 _Avoid_: `{{cwd}}`、把 `session.header.cwd` 当当前目录
 
 **Subagent model selection**:

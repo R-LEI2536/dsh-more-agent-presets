@@ -11,6 +11,43 @@ and `iflow-cre-agent`. The current bundle therefore publishes five presets — `
 with six patch layers and eight `check-*.mjs` gates. Historical entries below retain their
 original counts and references; do not use them as the current bundle inventory.
 
+## 2026-12-20：对齐 DSH 0.3.0-rc.4（1.14.1）
+
+> 本节按证据类别标注：`[实跑]` 是本轮执行的检查、解析与门禁；`[源码]` 是只读 rc.4 快照
+> 源码与升级指南的判断；`[未验证]` 需要真实 `0.3.0-rc.4` 宿主运行才能确认。
+> 本机 Node 26.15.0、pnpm 11.28.5；本轮没有修改或重启宿主。
+
+- [x] **版本与 peer 声明 `[实跑]`。** 包版本 `1.14.0` → `1.14.1`；两个 DSH peer
+  `@deepseek-ai/dsh-agent-preset-registry` 与 `@deepseek-ai/dsh-llm` 从精确 `0.3.0-rc.2`
+  改为 `^0.3.0-rc.2`；`engines.dsh` 保持 `^0.3.0-rc.2`；vendor peer 不动。无
+  `dependencies` / `devDependencies`，也无构建产物。
+- [x] **`chat-agent` 补齐 rc.4 两行 `[实跑]` + `[源码]`。** `presets/chat-agent.patch.yml`
+  在 `model-persona` 之后加 `optional-working-directory-context`（
+  `@deepseek-ai/dsh-working-directory-context`，`required: false`），在 `latest-reminder`
+  之后、`tool-web` 之前加根 `tool-registry-native`（`@deepseek-ai/dsh-tool-registry-native`，
+  `allow: [web_search, web_fetch]`）；保留 `model-persona`，不挂旧 `no-tools`。共六项，
+  工具面只留可用的网页工具并排除全局注册的 CUA 等工具；这两行在 rc.4 及以上生效。
+- [x] **检查脚本同步 `[实跑]`。** `check-dsh-022-contract.mjs` 的 peer 断言改为
+  `^0.3.0-rc.2` 并更新范围说明；`check-model-persona.mjs` 新增两个新行的断言
+  （`required: false`、`allow: [web_search, web_fetch]`）。
+- [x] **文档同步 `[实跑]`。** 双 README 更新 `chat-agent` 的六项能力、peer 范围、rc.4
+  对齐和运行期边界；`CONTEXT.md` 更新 Chat preset 与 Working directory context；
+  `package.json` 更新 description；`CHANGELOG.md` 新增 1.14.1 条目，历史条目不改写。
+- [x] **验证 `[实跑]`。** 8 个 `check-*.mjs` 全部通过（`check-codex-preset-isolation.mjs`
+  用 `DSH_CHECKOUT=/home/hive/projects/dsh-plugin_dev/deepseek-harness`；rc.2 快照自带
+  构建在 `ctx.systemPrompt.context` 处缺 `systemPrompt` 服务，先于本插件代码失败）；
+  6 个 patch 用 `yaml@2.9.1` 解析 0 错误。兼容门用真实
+  `@deepseek-ai/dsh-app-boot@0.3.0-rc.4`（装在 worktree 的 `.scratch/gate`，未装进宿主）
+  的 `evaluatePluginCompatibility` 在运行时 `0.3.0-rc.4` 实算：本清单 PASS，3 个对照组
+  （精确旧 engine、无 engine 的精确旧 peer、精确目标 engine 在旧运行时）全部被拒。
+  另用已安装 rc.2 app-boot（其 `plugin-compatibility.ts` 与 rc.4 源码逐字节相同）
+  跑 `verify-all.mjs` 也 PASS。`pnpm-lock.yaml` 未跟踪、未改动。
+- [ ] **运行期验证（待 `0.3.0-rc.4` 宿主）`[未验证]`。** 冷启动后确认 5 个 preset 仍在
+  选择器；`chat-agent` 首轮只出现可用的 `web_search` / `web_fetch`，无常规
+  `Current working directory` 提示、无 CUA 工具；调用名单外工具返回 `UNKNOWN_TOOL`；
+  编码 preset 在 macOS/Windows 上多出 CUA 工具与 `computer-use` skill 属预期。
+  本轮没有启动或重启宿主。
+
 ## 2026-12-15：DSH 官方包改由宿主提供（1.14.0）
 
 > 本机 Node 为 24.18.0，低于 DSH 0.3.0 要求的 `^24.22.3 || >=26.13.1`；本轮没有启动

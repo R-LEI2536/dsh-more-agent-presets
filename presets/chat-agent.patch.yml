@@ -1,8 +1,10 @@
 # Agent preset chat-agent: one `@deepseek-ai/dsh-agent-preset` declaration.
 #
-# Mirrors the official 0.3.0-rc.2 `chat` preset
+# Mirrors the official 0.3.0-rc.4 `chat` preset
 # (`packages/bundle/web-app/presets/chat.patch.yml`): a complete persona,
-# `latest-reminder`, `tool-web` (search + fetch), and the compaction group.
+# the optional working-directory context (`required: false`), `latest-reminder`,
+# a root `tool-registry-native` allowlist (`web_search`, `web_fetch`),
+# `tool-web` (search + fetch), and the compaction group.
 #
 # The one difference is the persona row: `model-persona.mjs` replaces
 # `@deepseek-ai/dsh-persona` and picks the system prompt per session model from
@@ -13,11 +15,13 @@
 # official chat preset's persona text verbatim:
 # `该助手为DeepSeek，由深度求索公司创造。`
 #
-# There is deliberately no `no-tools` row any more: chat mode now has the
-# official `web_search` / `web_fetch` capability. File, command, delegation and
-# other base tools stay out of the session because this preset mounts no such
-# rows and the shipped Web composition disables the base model-facing rows —
-# the same surface contract as the official chat preset.
+# There is deliberately no `no-tools` row any more: chat mode has the official
+# `web_search` / `web_fetch` capability, and the root `tool-registry-native`
+# allowlist keeps every other registered tool (including CUA) out of the
+# session. File, command, delegation and other base tools stay out because
+# this preset mounts no such rows and the shipped Web composition disables the
+# base model-facing rows — the same surface contract as the official chat
+# preset.
 #
 # The compaction group keeps automatic (pressure / context-overflow) compaction
 # and the human `/compact` command. It omits `tool-result-pruner` like the
@@ -43,10 +47,25 @@
           - id: model-persona
             name: 'dsh-more-agent-presets/presets/shared/model-persona.mjs'
 
+          # The official chat preset marks the global required working-directory
+          # context optional for this preset; `model-persona` still suppresses
+          # the runtime context from the complete prompt.
+          - id: optional-working-directory-context
+            name: '@deepseek-ai/dsh-working-directory-context'
+            config:
+              required: false
+
           # The DeepSeek chat application's per-turn date / weekday / platform /
           # language reminder, matching the official chat preset row.
           - id: latest-reminder
             name: '@deepseek-ai/dsh-latest-reminder'
+
+          # Root native registry allowlist: chat mode offers only the usable web
+          # tools; every other registered tool is excluded.
+          - id: tool-registry-native
+            name: '@deepseek-ai/dsh-tool-registry-native'
+            config:
+              allow: [web_search, web_fetch]
 
           # The official chat preset's web capability: search plus fetch, with
           # the same fetch and search-timeout settings.

@@ -44,7 +44,7 @@
 
 ### 通用聊天模式 (`chat-agent`)
 
-对齐官方 DSH 0.3.0-rc.2 的 `chat` preset：挂载同一组四行——完整 persona、`latest-reminder`、`tool-web`（`web_search` + `web_fetch`，`fetch: true`、`searchTimeoutMs: 60000`）以及 `compaction-basic` / `command-compact` 组——唯一刻意的差异是 persona 行换成我们的 `model-persona` 插件：它按当前模型从 `presets/shared/model-personas.json` 选系统提示词，并把它作为会话的**全部**提示词（complete section，runtime context 被抑制）。DeepSeek 模型使用官方聊天模式的 persona 原文 `该助手为DeepSeek，由深度求索公司创造。`。不再挂旧的 `no-tools` 行：这个模式可以联网搜索和抓取网页；和官方聊天模式一样，它不自挂读写文件、命令或派子 agent 的工具行（随产品发布的 Web 组合会禁用 base 的模型可见工具行）。自动压缩与人工 `/compact` 命令保留，让长聊天会话继续可用。
+对齐官方 DSH 0.3.0-rc.4 的 `chat` preset：挂载同一组六项——完整 persona、可选工作目录上下文（`required: false`）、`latest-reminder`、根 `tool-registry-native` 名单（`allow: [web_search, web_fetch]`）、`tool-web`（`web_search` + `web_fetch`，`fetch: true`、`searchTimeoutMs: 60000`）以及 `compaction-basic` / `command-compact` 组——唯一刻意的差异是 persona 行换成我们的 `model-persona` 插件：它按当前模型从 `presets/shared/model-personas.json` 选系统提示词，并把它作为会话的**全部**提示词（complete section，runtime context 被抑制）。DeepSeek 模型使用官方聊天模式的 persona 原文 `该助手为DeepSeek，由深度求索公司创造。`。根 `tool-registry-native` 名单把会话工具面限定为这两个网页工具，从而排除全局注册的 CUA 等工具。不再挂旧的 `no-tools` 行：这个模式可以联网搜索和抓取网页；和官方聊天模式一样，它不自挂读写文件、命令或派子 agent 的工具行（随产品发布的 Web 组合会禁用 base 的模型可见工具行）。自动压缩与人工 `/compact` 命令保留，让长聊天会话继续可用。
 
 ### 子 agent 模型选择（`qwencode` / `iflow` / `pair` / `codex`）
 
@@ -91,7 +91,7 @@
 
 ## 环境要求
 
-- DeepSeek Harness **`0.3.0-rc.2` 或更晚的 `0.3.0` 预发布运行时**——`engines.dsh` 下限是 `^0.3.0-rc.2`，rc.2 / rc.3 以及后续 0.3.0 预发布都能通过。本版本是声明式 preset bundle（0.1.7 之前的 `.agent-presets` 目录安装器已不存在）；它不随包安装 DSH 官方包，这些包从宿主安装目录解析。两个 dsh peer 固定在 `0.3.0-rc.2`，真实兼容门在运行时 `0.3.0-rc.2` 下通过，8 个检查全绿。`0.3.0-rc.2` 宿主上的冷启动——5 个 preset 是否都出现在选择器里、各自工具表——仍待实测（`TODO.md`）。更旧的宿主——包括所有 0.2.1-rc 与 0.2.2-rc 宿主——会被兼容门整包跳过，请先把宿主升级到 `0.3.0-rc.2`。本版本只针对 **`0.3.0-rc.2`** 验证。
+- DeepSeek Harness **`0.3.0-rc.2` 或更晚的 `0.3.0` 预发布运行时**——`engines.dsh` 下限是 `^0.3.0-rc.2`，rc.2 / rc.3 / rc.4 以及后续 0.3.0 预发布都能通过。本版本是声明式 preset bundle（0.1.7 之前的 `.agent-presets` 目录安装器已不存在）；它不随包安装 DSH 官方包，这些包从宿主安装目录解析。两个 DSH peer 是与 `engines.dsh` 一致的 `^0.3.0-rc.2` 范围，真实兼容门在运行时 `0.3.0-rc.4` 下通过，8 个检查全绿。`0.3.0-rc.4` 宿主上的冷启动——5 个 preset 是否都出现在选择器里、各自工具表——仍待实测（`TODO.md`）。更旧的宿主——包括所有 0.2.1-rc 与 0.2.2-rc 宿主——会被兼容门整包跳过，请先把宿主升级到 `0.3.0-rc.2`。本版本以 **`0.3.0-rc.4`** 为验证目标：静态检查与兼容门已通过，真实宿主运行仍待实测（`TODO.md`）。`chat-agent` 新加的两行只在 rc.4 及以上生效；rc.2 / rc.3 仍能通过门禁，只是这两行作为额外配置传入、不改变行为。
 - 子 agent 模型选择这一项读取 Host 的实时 `subagentModelSelection` 服务，它由 `@deepseek-ai/dsh-tool-subagent/model-selection-settings` 行提供（随产品发布的 `dsh-base` + `dsh-web-app` 默认挂这一行）；缺它时显式选择被限制在父会话路由，而不是挂载失败。
 
 ## 安装
