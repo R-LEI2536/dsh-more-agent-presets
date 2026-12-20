@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## [1.14.1] - 2026-12-20
+
+### Changed (aligns with DSH 0.3.0-rc.4)
+
+- **`chat-agent` adds the two rows the official 0.3.0-rc.4 `chat` preset added.** The preset now mounts `optional-working-directory-context` (`@deepseek-ai/dsh-working-directory-context`, `config.required: false`) and a root `tool-registry-native` row (`@deepseek-ai/dsh-tool-registry-native`, `config.allow: [web_search, web_fetch]`). Together with `model-persona`, `latest-reminder`, `tool-web` and the compaction group this makes six pieces; `model-persona` stays and the old `no-tools` row stays unmounted. The allowlist limits the session to the usable web tools so globally registered tools such as CUA are excluded; the optional working-directory context matches the official chat row and, with `model-persona`'s complete prompt, leaves no regular working-directory prompt in chat mode (full effect on 0.3.0-rc.4).
+- **The two DSH peers are now ranges.** `@deepseek-ai/dsh-agent-preset-registry` and `@deepseek-ai/dsh-llm` moved from exact `0.3.0-rc.2` to `^0.3.0-rc.2`, matching the unchanged `engines.dsh: ^0.3.0-rc.2` floor and admitting rc.4 while keeping rc.2/rc.3. Version 1.14.0 → 1.14.1. Still no `dependencies` or `devDependencies`; the bundle ships no build artifact, and `pnpm-lock.yaml` stays ignored and uncommitted.
+- **Checks and docs.** `check-dsh-022-contract.mjs` now expects the `^0.3.0-rc.2` peer ranges and explains the range strategy; `check-model-persona.mjs` asserts both new `chat-agent` rows (`required: false`, `allow: [web_search, web_fetch]`). Both READMEs, `CONTEXT.md`, `TODO.md`, the `chat-agent.patch.yml` header and the package description are updated for the six-piece chat composition and rc.4 alignment.
+- **Verification in this round.** All eight `check-*.mjs` gates pass (`check-codex-preset-isolation.mjs` ran with `DSH_CHECKOUT=/home/hive/projects/dsh-plugin_dev/deepseek-harness`; the rc.2 snapshot's built lib failed before this bundle's code at `ctx.systemPrompt.context`); all six bundle patches parse with `yaml@2.9.1` (0 errors). The real `evaluatePluginCompatibility` from `@deepseek-ai/dsh-app-boot@0.3.0-rc.4` at runtime `0.3.0-rc.4` returns PASS and all three control groups are rejected (exact previous engine, exact previous peer without engines, exact target engine at previous runtime); `verify-all.mjs` with the installed `0.3.0-rc.2` app-boot (its `plugin-compatibility.ts` is byte-identical to the rc.4 source) also passes. **Not measured:** a live `0.3.0-rc.4` host run — the five presets in the picker, `chat-agent`'s first-turn tool list / working-directory prompt / no CUA, and the coding presets' CUA tools and `computer-use` skill on macOS/Windows. Local Node is 26.15.0 and pnpm 11.28.5.
+
 ## [1.14.0] - 2026-12-15
 
 ### Changed (host-provided DSH packages)

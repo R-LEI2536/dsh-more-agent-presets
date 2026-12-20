@@ -1,6 +1,6 @@
 {
   "name": "dsh-more-agent-presets",
-  "version": "1.14.0",
+  "version": "1.14.1",
   "description": "多个可选择的 DeepSeek Harness Agent Presets 集合（声明式 preset bundle，DSH ^0.3.0-rc.2，对齐 0.3.0-rc.4）",
   "type": "module",
   "main": "./index.mjs",
